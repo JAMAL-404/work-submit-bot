@@ -54,7 +54,8 @@ DEFAULT_TEXTS = {
 }
 ADMIN = {"panel": "👑 ADMIN PANEL", "edit_buttons": "✏️ EDIT BUTTONS",
          "edit_texts": "📝 EDIT TEXTS", "users": "👥 TOTAL USERS",
-         "upload": "📁 UPLOAD REPORT", "set_balance": "💵 SET BALANCE", "back": "🔙 BACK"}
+         "upload": "📁 UPLOAD REPORT", "set_balance": "💵 SET BALANCE", "back": "🔙 BACK",
+         "submissions": "📥 SUBMISSIONS"}
 STATE = {}  # chat_id -> flow dict
 
 def load_cfg():
@@ -70,6 +71,7 @@ def load_cfg():
         cfg["texts"][lang] = t
     cfg.setdefault("users", {}); cfg.setdefault("balances", {})
     cfg.setdefault("report_file_id", None); cfg.setdefault("owner_chat_id", None)
+    cfg.setdefault("submissions", [])
     return cfg
 
 def save_cfg(cfg):
@@ -145,6 +147,7 @@ def admin_keyboard():
          {"text": ADMIN["edit_texts"], "style": "danger"}],
         [{"text": ADMIN["users"], "style": "primary"},
          {"text": ADMIN["upload"], "style": "danger"}],
+        [{"text": ADMIN["submissions"], "style": "success"}],
         [{"text": ADMIN["set_balance"], "style": "primary"},
          {"text": ADMIN["back"], "style": "success"}]],
         "resize_keyboard": True, "is_persistent": True}
@@ -154,17 +157,52 @@ def esc(s): return html.escape(str(s))
 def owner_chat(cfg):
     return int(OWNER_ID_ENV) if OWNER_ID_ENV else cfg.get("owner_chat_id")
 
+def submission_of(msg):
+    for kind in ("document","photo","video","audio","voice","animation","sticker"):
+        if msg.get(kind):
+            v=msg[kind]
+            fid=v[-1]["file_id"] if kind=="photo" else v.get("file_id")
+            return kind, fid
+    return "text", None
+
 def handle_submit(cfg, user, chat_id, msg):
     lang = lang_of(cfg, user); oc = owner_chat(cfg)
+    kind, fid = submission_of(msg)
+    sub = {"id": (cfg["submissions"][-1]["id"]+1 if cfg["submissions"] else 1),
+           "uid": str(user.get("id")), "name": user.get("first_name",""),
+           "username": user.get("username",""), "type": kind, "file_id": fid,
+           "text": msg.get("text") or msg.get("caption") or "",
+           "time": time.strftime("%d %b %I:%M %p", time.gmtime(time.time()+6*3600))}
+    cfg["submissions"].append(sub); cfg["submissions"]=cfg["submissions"][-200:]
+    save_cfg(cfg)
     if oc:
         un = user.get("username")
         safe("sendMessage", {"chat_id": oc, "parse_mode": "HTML",
-            "text": f"📤 <b>New work</b>\n{esc(user.get('first_name',''))} "
-                    f"{('@'+esc(un)) if un else ''}\nUID: <code>{user.get('id')}</code>"})
+            "text": f"📥 <b>New submission #{sub['id']} ({kind})</b>\n{esc(user.get('first_name',''))} "
+                    f"{('@'+esc(un)) if un else ''}\nUID: <code>{user.get('id')}</code> · {sub['time']}"})
         safe("forwardMessage", {"chat_id": oc, "from_chat_id": chat_id,
                                 "message_id": msg["message_id"]})
     animated_send(chat_id, esc(cfg["texts"][lang]["submitted"]),
                   reply_markup=menu_keyboard(cfg, user), mid="📤 Sending...")
+
+def send_submission(chat_id, sub):
+    un=sub.get("username")
+    head=(f"📥 <b>Submission #{sub['id']} ({sub['type']})</b>\n{esc(sub.get('name',''))} "
+          f"{('@'+esc(un)) if un else ''}\nUID: <code>{sub['uid']}</code> · {sub.get('time','')}")
+    safe("sendMessage", {"chat_id": chat_id, "parse_mode":"HTML", "text": head,
+         "reply_markup": admin_keyboard()})
+    fid=sub.get("file_id"); t=sub.get("type")
+    if fid and t in ("document","photo","video","audio","voice","animation","sticker"):
+        method={"document":"sendDocument","photo":"sendPhoto","video":"sendVideo",
+                "audio":"sendAudio","voice":"sendVoice","animation":"sendAnimation",
+                "sticker":"sendSticker"}[t]
+        field={"document":"document","photo":"photo","video":"video","audio":"audio",
+               "voice":"voice","animation":"animation","sticker":"sticker"}[t]
+        payload={"chat_id":chat_id, field:fid}
+        if sub.get("text") and t!="sticker": payload["caption"]=sub["text"][:1000]
+        safe(method, payload)
+    elif sub.get("text"):
+        safe("sendMessage", {"chat_id": chat_id, "text": sub["text"]})
 
 def lang_choice_keyboard():
     return {"inline_keyboard": [[
@@ -199,6 +237,12 @@ def handle_callback(cfg, cb):
                       reply_markup=menu_keyboard(cfg, user), mid="🌐 ...")
         return
     if not is_owner(user): return
+    if data.startswith("view:"):
+        sid=int(data.split(":")[1])
+        sub=next((x for x in cfg["submissions"] if x["id"]==sid), None)
+        if sub: send_submission(chat_id, sub)
+        else: safe("sendMessage", {"chat_id":chat_id,"text":"❌ Not found","reply_markup":admin_keyboard()})
+        return
     parts = data.split(":")
     if parts[0] == "pick" and len(parts) == 3:
         kind, lang = parts[1], parts[2]
@@ -278,6 +322,26 @@ def handle_message(cfg, msg):
         return
 
     # Admin panel (owner only)
+    if text in ("/admin", "/panel"):
+        if owner:
+            animated_send(chat_id, "👑 <b>ADMIN PANEL</b>", reply_markup=admin_keyboard(),
+                          mid="👑 Opening...")
+        return
+    if owner and text == ADMIN["submissions"]:
+        subs=list(reversed(cfg["submissions"][-10:]))
+        if not subs:
+            animated_send(chat_id, "📥 No submissions yet.", reply_markup=admin_keyboard(),
+                          mid="📥 Checking..."); return
+        lines=[f"📥 <b>Submissions: {len(cfg['submissions'])}</b> (tap to view)"]
+        rows=[]
+        for sub in subs:
+            un=sub.get("username")
+            lines.append(f"#{sub['id']} {esc(sub.get('name',''))} {('@'+esc(un)) if un else ''} "
+                         f"· {sub['type']} · {sub.get('time','')}")
+            rows.append([{"text": f"📥 #{sub['id']} {sub.get('name','')} ({sub['type']})",
+                          "callback_data": f"view:{sub['id']}", "style":"primary"}])
+        animated_send(chat_id, "\n".join(lines), reply_markup={"inline_keyboard":rows},
+                      mid="📥 Checking..."); return
     if owner and text == ADMIN["panel"]:
         animated_send(chat_id, "👑 <b>ADMIN PANEL</b>", reply_markup=admin_keyboard(),
                       mid="👑 Opening..."); return
@@ -342,6 +406,8 @@ def handle_message(cfg, msg):
     if key in ("owner", "price", "time", "requirement"):
         animated_send(chat_id, esc(texts[key]), reply_markup=menu_keyboard(cfg, user),
                       mid="🔍 Opening..."); return
+    if not owner and submission_of(msg)[1]:
+        handle_submit(cfg, user, chat_id, msg); return
     if text:
         animated_send(chat_id, esc(texts["welcome"]), reply_markup=menu_keyboard(cfg, user),
                       mid="👋 ...")
