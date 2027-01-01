@@ -9,24 +9,25 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 TOKEN = os.environ.get("BOT_TOKEN", "")
 PORT = int(os.environ.get("PORT", "10000"))
-OWNER_USERNAME = "regular_facebook"
+OWNER_USERNAMES = {"vlam_ayp", "regular_facebook"}
 OWNER_ID_ENV = os.environ.get("OWNER_ID", "").strip()
 CFG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 
-KEYS = ["submit", "owner", "price", "time", "requirement", "report", "balance"]
+KEYS = ["submit", "owner", "price", "time", "requirement", "report", "balance", "channel"]
 DEFAULT_BUTTONS = {
     "en": {"submit": "📤 SUBMIT WORK", "owner": "💎 OWNER", "price": "💰 PRICE LIST",
            "time": "🕐 SUBMIT TIME", "requirement": "📋 REQUIREMENT",
-           "report": "📁 REPORT FILE", "balance": "💵 BALANCE", "language": "🌐 LANGUAGE"},
+           "report": "📁 REPORT FILE", "balance": "💵 BALANCE", "language": "🌐 LANGUAGE", "channel": "🚀 CHANNEL"},
     "vi": {"submit": "📤 GỬI CÔNG VIỆC", "owner": "💎 CHỦ SỞ HỮU", "price": "💰 BẢNG GIÁ",
            "time": "🕐 THỜI GIAN GỬI", "requirement": "📋 YÊU CẦU",
-           "report": "📁 FILE BÁO CÁO", "balance": "💵 SỐ DƯ", "language": "🌐 NGÔN NGỮ"},
+           "report": "📁 FILE BÁO CÁO", "balance": "💵 SỐ DƯ", "language": "🌐 NGÔN NGỮ", "channel": "🚀 KÊNH"},
 }
 DEFAULT_TEXTS = {
     "en": {
         "welcome": "👋 Welcome!\nChoose an option below.",
         "submit": "📤 Send your work now (text, file or photo).",
-        "owner": "💎 Owner: @Regular_Facebook",
+        "owner": "💎 Owner: @vlam_ayp",
+        "channel": "🚀 Channel: https://t.me/BETASHOP_ayp",
         "price": "💰 PRICE LIST\nContact owner for prices.",
         "time": "🕐 SUBMIT TIME\nContact owner for submit time.",
         "requirement": "📋 REQUIREMENT\nContact owner for requirements.",
@@ -40,7 +41,8 @@ DEFAULT_TEXTS = {
     "vi": {
         "welcome": "👋 Chào mừng bạn!\nHãy chọn một mục bên dưới.",
         "submit": "📤 Hãy gửi công việc của bạn ngay (văn bản, file hoặc ảnh).",
-        "owner": "💎 Chủ sở hữu: @Regular_Facebook",
+        "owner": "💎 Chủ sở hữu: @vlam_ayp",
+        "channel": "🚀 Kênh: https://t.me/BETASHOP_ayp",
         "price": "💰 BẢNG GIÁ\nLiên hệ chủ sở hữu để biết giá.",
         "time": "🕐 THỜI GIAN GỬI\nLiên hệ chủ sở hữu để biết thời gian gửi.",
         "requirement": "📋 YÊU CẦU\nLiên hệ chủ sở hữu để biết yêu cầu.",
@@ -68,6 +70,8 @@ def load_cfg():
         b = dict(DEFAULT_BUTTONS[lang]); b.update(cfg["buttons"].get(lang) or {})
         cfg["buttons"][lang] = b
         t = dict(DEFAULT_TEXTS[lang]); t.update(cfg["texts"].get(lang) or {})
+        if "Regular_Facebook" in t.get("owner",""): t["owner"] = t["owner"].replace("@Regular_Facebook", "@vlam_ayp")
+        if "EarningByRafsan" in t.get("channel",""): t["channel"] = t["channel"].replace("https://t.me/EarningByRafsan", "https://t.me/BETASHOP_ayp")
         cfg["texts"][lang] = t
     cfg.setdefault("users", {}); cfg.setdefault("balances", {})
     cfg.setdefault("report_file_id", None); cfg.setdefault("owner_chat_id", None)
@@ -115,7 +119,7 @@ def animated_send(chat_id, text, reply_markup=None, mid="🔍 Opening..."):
 
 def is_owner(user):
     if not user: return False
-    if (user.get("username") or "").lower() == OWNER_USERNAME: return True
+    if (user.get("username") or "").lower() in OWNER_USERNAMES: return True
     return bool(OWNER_ID_ENV and str(user.get("id")) == OWNER_ID_ENV)
 
 def lang_of(cfg, user):
@@ -136,7 +140,7 @@ def menu_keyboard(cfg, user):
             [btn("owner", "primary"), btn("price", "danger")],
             [btn("time", "primary"), btn("requirement", "danger")],
             [btn("report", "primary"), btn("balance", "danger")],
-            [btn("language", "primary")]]
+            [btn("language", "primary"), btn("channel", "success")]]
     if is_owner(user):
         rows.append([{"text": ADMIN["panel"], "style": "primary"}])
     return {"keyboard": rows, "resize_keyboard": True, "is_persistent": True}
@@ -403,7 +407,7 @@ def handle_message(cfg, msg):
         t = t.replace("{balance}", str(bal)) if "{balance}" in t else f"{t}\n💵 {bal}"
         animated_send(chat_id, esc(t), reply_markup=menu_keyboard(cfg, user),
                       mid="💵 Checking..."); return
-    if key in ("owner", "price", "time", "requirement"):
+    if key in ("owner", "price", "time", "requirement", "channel"):
         animated_send(chat_id, esc(texts[key]), reply_markup=menu_keyboard(cfg, user),
                       mid="🔍 Opening..."); return
     if not owner and submission_of(msg)[1]:
