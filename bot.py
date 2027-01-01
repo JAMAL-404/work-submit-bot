@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Work Submit Bot by Rafsan. Stdlib only. Token from BOT_TOKEN env.
+"""Work Submit / Task Bot by Rafsan. Stdlib only. Token from BOT_TOKEN env.
 Health server on PORT. Railway-ready: python3 bot.py
-Config/users/balances/report file_id in config.json
-(note: may reset on redeploy/restart without a Railway volume).
+Main menu: 6 buttons + MORE. Tasks, balance, withdraw, referrals, profile,
+top, channel-join gate. Config in config.json (may reset on redeploy
+without a Railway volume). No account-creation/cookie tasks.
 """
 import os, json, time, threading, urllib.request, html
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -11,20 +12,31 @@ TOKEN = os.environ.get("BOT_TOKEN", "")
 PORT = int(os.environ.get("PORT", "10000"))
 OWNER_USERNAMES = {"vlam_ayp", "regular_facebook"}
 OWNER_ID_ENV = os.environ.get("OWNER_ID", "").strip()
+CHANNEL = "@BETASHOP_ayp"
+CHANNEL_URL = "https://t.me/BETASHOP_ayp"
+MIN_WITHDRAW = 0.50
 CFG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+BOT_USERNAME = None
 
-KEYS = ["submit", "owner", "price", "time", "requirement", "report", "balance", "channel"]
+KEYS = ["tasks", "top", "balance", "withdraw", "referrals", "profile", "more",
+        "submit", "owner", "price", "time", "requirement", "report", "channel", "language", "back"]
 DEFAULT_BUTTONS = {
-    "en": {"submit": "📤 SUBMIT WORK", "owner": "💎 OWNER", "price": "💰 PRICE LIST",
-           "time": "🕐 SUBMIT TIME", "requirement": "📋 REQUIREMENT",
-           "report": "📁 REPORT FILE", "balance": "💵 BALANCE", "language": "🌐 LANGUAGE", "channel": "🚀 CHANNEL"},
-    "vi": {"submit": "📤 GỬI CÔNG VIỆC", "owner": "💎 CHỦ SỞ HỮU", "price": "💰 BẢNG GIÁ",
-           "time": "🕐 THỜI GIAN GỬI", "requirement": "📋 YÊU CẦU",
-           "report": "📁 FILE BÁO CÁO", "balance": "💵 SỐ DƯ", "language": "🌐 NGÔN NGỮ", "channel": "🚀 KÊNH"},
+    "en": {"tasks": "🎯 TASKS", "top": "🔥 TOP", "balance": "💎 BALANCE",
+           "withdraw": "🚀 WITHDRAW", "referrals": "🎁 MY REFERRALS", "profile": "🦊 PROFILE",
+           "more": "➕ MORE", "submit": "📤 SUBMIT WORK", "owner": "💎 OWNER",
+           "price": "💰 PRICE LIST", "time": "🕐 SUBMIT TIME", "requirement": "📋 REQUIREMENT",
+           "report": "📁 REPORT FILE", "channel": "🚀 CHANNEL", "language": "🌐 LANGUAGE",
+           "back": "🔙 BACK"},
+    "vi": {"tasks": "🎯 NHIỆM VỤ", "top": "🔥 TOP", "balance": "💎 SỐ DƯ",
+           "withdraw": "🚀 RÚT TIỀN", "referrals": "🎁 GIỚI THIỆU", "profile": "🦊 HỒ SƠ",
+           "more": "➕ THÊM", "submit": "📤 GỬI CÔNG VIỆC", "owner": "💎 CHỦ SỞ HỮU",
+           "price": "💰 BẢNG GIÁ", "time": "🕐 THỜI GIAN GỬI", "requirement": "📋 YÊU CẦU",
+           "report": "📁 FILE BÁO CÁO", "channel": "🚀 KÊNH", "language": "🌐 NGÔN NGỮ",
+           "back": "🔙 QUAY LẠI"},
 }
 DEFAULT_TEXTS = {
     "en": {
-        "welcome": "👋 Welcome!\nChoose an option below.",
+        "welcome": "👋 Welcome!\nEarn by completing tasks. Choose an option below 👇",
         "submit": "📤 Send your work now (text, file or photo).",
         "owner": "💎 Owner: @vlam_ayp",
         "channel": "🚀 Channel: https://t.me/BETASHOP_ayp",
@@ -32,14 +44,15 @@ DEFAULT_TEXTS = {
         "time": "🕐 SUBMIT TIME\nContact owner for submit time.",
         "requirement": "📋 REQUIREMENT\nContact owner for requirements.",
         "report": "📁 REPORT FILE",
-        "balance": "💵 Your balance: {balance}",
+        "balance": "💎 Your balance: ${balance}",
         "submitted": "✅ Work submitted! Thank you.",
         "no_report": "📁 No report file yet.",
         "choose_lang": "🌐 Choose language / Chọn ngôn ngữ:",
         "lang_set": "✅ Language: English",
+        "help": "ℹ️ How it works\n🎯 Tasks: pick a task, tap Start, send your work (text/file/photo). Owner approves → reward added to balance.\n🎁 Referrals: you get 10% of each approved task your friends complete.\n🚀 Withdraw: minimum $0.50, USDT (BEP20) or bKash.\n/cancel stops the current step.",
     },
     "vi": {
-        "welcome": "👋 Chào mừng bạn!\nHãy chọn một mục bên dưới.",
+        "welcome": "👋 Chào mừng bạn!\nHoàn thành nhiệm vụ để kiếm tiền. Hãy chọn bên dưới 👇",
         "submit": "📤 Hãy gửi công việc của bạn ngay (văn bản, file hoặc ảnh).",
         "owner": "💎 Chủ sở hữu: @vlam_ayp",
         "channel": "🚀 Kênh: https://t.me/BETASHOP_ayp",
@@ -47,35 +60,41 @@ DEFAULT_TEXTS = {
         "time": "🕐 THỜI GIAN GỬI\nLiên hệ chủ sở hữu để biết thời gian gửi.",
         "requirement": "📋 YÊU CẦU\nLiên hệ chủ sở hữu để biết yêu cầu.",
         "report": "📁 FILE BÁO CÁO",
-        "balance": "💵 Số dư của bạn: {balance}",
+        "balance": "💎 Số dư của bạn: ${balance}",
         "submitted": "✅ Đã gửi công việc! Cảm ơn bạn.",
         "no_report": "📁 Chưa có file báo cáo.",
         "choose_lang": "🌐 Choose language / Chọn ngôn ngữ:",
         "lang_set": "✅ Ngôn ngữ: Tiếng Việt",
+        "help": "ℹ️ Cách hoạt động\n🎯 Nhiệm vụ: chọn nhiệm vụ, bấm Bắt đầu, gửi công việc. Chủ sở hữu duyệt → tiền cộng vào số dư.\n🎁 Giới thiệu: bạn nhận 10% mỗi nhiệm vụ bạn bè hoàn thành.\n🚀 Rút tiền: tối thiểu $0.50, USDT (BEP20) hoặc bKash.\n/cancel để hủy.",
     },
 }
 ADMIN = {"panel": "👑 ADMIN PANEL", "edit_buttons": "✏️ EDIT BUTTONS",
          "edit_texts": "📝 EDIT TEXTS", "users": "👥 TOTAL USERS",
          "upload": "📁 UPLOAD REPORT", "set_balance": "💵 SET BALANCE", "back": "🔙 BACK",
-         "submissions": "📥 SUBMISSIONS"}
-STATE = {}  # chat_id -> flow dict
+         "submissions": "📥 SUBMISSIONS", "add_task": "➕ ADD TASK",
+         "tasks_list": "📋 TASKS LIST", "withdrawals": "🚀 WITHDRAWALS"}
+STATE = {}
 
 def load_cfg():
-    try:
-        cfg = json.load(open(CFG_FILE))
-    except Exception:
-        cfg = {}
+    try: cfg = json.load(open(CFG_FILE))
+    except Exception: cfg = {}
     cfg.setdefault("buttons", {}); cfg.setdefault("texts", {})
     for lang in ("en", "vi"):
         b = dict(DEFAULT_BUTTONS[lang]); b.update(cfg["buttons"].get(lang) or {})
+        # migrate old balance label to new main-menu style only if untouched default
+        if b.get("balance") == "💵 BALANCE": b["balance"] = DEFAULT_BUTTONS[lang]["balance"]
+        if b.get("balance") == "💵 SỐ DƯ": b["balance"] = DEFAULT_BUTTONS[lang]["balance"]
         cfg["buttons"][lang] = b
         t = dict(DEFAULT_TEXTS[lang]); t.update(cfg["texts"].get(lang) or {})
-        if "Regular_Facebook" in t.get("owner",""): t["owner"] = t["owner"].replace("@Regular_Facebook", "@vlam_ayp")
-        if "EarningByRafsan" in t.get("channel",""): t["channel"] = t["channel"].replace("https://t.me/EarningByRafsan", "https://t.me/BETASHOP_ayp")
+        if "Regular_Facebook" in t.get("owner", ""):
+            t["owner"] = t["owner"].replace("@Regular_Facebook", "@vlam_ayp")
+        if "EarningByRafsan" in t.get("channel", ""):
+            t["channel"] = t["channel"].replace("https://t.me/EarningByRafsan", CHANNEL_URL)
         cfg["texts"][lang] = t
-    cfg.setdefault("users", {}); cfg.setdefault("balances", {})
-    cfg.setdefault("report_file_id", None); cfg.setdefault("owner_chat_id", None)
-    cfg.setdefault("submissions", [])
+    for k, v in [("users", {}), ("balances", {}), ("stats", {}), ("tasks", []),
+                 ("submissions", []), ("withdrawals", []),
+                 ("report_file_id", None), ("owner_chat_id", None)]:
+        cfg.setdefault(k, v)
     return cfg
 
 def save_cfg(cfg):
@@ -92,8 +111,14 @@ def safe(method, payload):
     try: return tg(method, payload)
     except Exception as e: print(method, "error:", e); return None
 
+def bot_username():
+    global BOT_USERNAME
+    if BOT_USERNAME: return BOT_USERNAME
+    r = safe("getMe", {})
+    BOT_USERNAME = ((r or {}).get("result") or {}).get("username") or "YOUR_BOT"
+    return BOT_USERNAME
+
 def animated_send(chat_id, text, reply_markup=None, mid="🔍 Opening..."):
-    """Typing -> Loading -> mid -> final, editing same message (~0.7s)."""
     safe("sendChatAction", {"chat_id": chat_id, "action": "typing"})
     loading = {"chat_id": chat_id, "text": "⏳ Loading..."}
     inline = None
@@ -125,33 +150,70 @@ def is_owner(user):
 def lang_of(cfg, user):
     return (cfg["users"].get(str((user or {}).get("id"))) or {}).get("lang", "en")
 
-def record_user(cfg, user, chat_id):
+def money(v):
+    return f"{float(v or 0):.2f}"
+
+def balance_of(cfg, uid):
+    return float(cfg["balances"].get(str(uid), 0) or 0)
+
+def add_balance(cfg, uid, amt):
+    uid = str(uid)
+    cfg["balances"][uid] = round(balance_of(cfg, uid) + float(amt), 4)
+
+def stats_of(cfg, uid):
+    return cfg["stats"].setdefault(str(uid), {"earned": 0, "withdrawn": 0, "ref_earned": 0})
+
+def now_str():
+    return time.strftime("%d %b %Y %I:%M %p", time.gmtime(time.time() + 6 * 3600))
+
+def record_user(cfg, user, chat_id, ref_by=None):
     uid = str(user.get("id")); old = cfg["users"].get(uid) or {}
-    cfg["users"][uid] = {"name": user.get("first_name", "") or old.get("name", ""),
-                         "username": user.get("username", "") or old.get("username", ""),
-                         "lang": old.get("lang", "en")}
+    is_new = uid not in cfg["users"]
+    rec = {"name": user.get("first_name", "") or old.get("name", ""),
+           "username": user.get("username", "") or old.get("username", ""),
+           "lang": old.get("lang", "en"),
+           "joined": old.get("joined") or time.strftime("%d %b %Y", time.gmtime(time.time() + 6 * 3600)),
+           "ref_by": old.get("ref_by")}
+    if is_new and ref_by and str(ref_by) != uid and str(ref_by) in cfg["users"]:
+        rec["ref_by"] = str(ref_by)
+    cfg["users"][uid] = rec
     if is_owner(user): cfg["owner_chat_id"] = chat_id
     save_cfg(cfg)
+    return is_new
 
 def menu_keyboard(cfg, user):
+    b = cfg["buttons"][lang_of(cfg, user)]
+    def btn(k, style): return {"text": b[k], "style": style}
+    rows = [[btn("tasks", "success"), btn("top", "danger")],
+            [btn("balance", "primary"), btn("withdraw", "success")],
+            [btn("referrals", "danger"), btn("profile", "primary")],
+            [btn("more", "primary")]]
+    if is_owner(user):
+        rows.append([{"text": ADMIN["panel"], "style": "primary"}])
+    return {"keyboard": rows, "resize_keyboard": True, "is_persistent": True}
+
+def more_keyboard(cfg, user):
     b = cfg["buttons"][lang_of(cfg, user)]
     def btn(k, style): return {"text": b[k], "style": style}
     rows = [[btn("submit", "success")],
             [btn("owner", "primary"), btn("price", "danger")],
             [btn("time", "primary"), btn("requirement", "danger")],
-            [btn("report", "primary"), btn("balance", "danger")],
-            [btn("language", "primary"), btn("channel", "success")]]
+            [btn("report", "primary"), btn("channel", "success")],
+            [btn("language", "primary"), btn("back", "danger")]]
     if is_owner(user):
         rows.append([{"text": ADMIN["panel"], "style": "primary"}])
     return {"keyboard": rows, "resize_keyboard": True, "is_persistent": True}
 
 def admin_keyboard():
     return {"keyboard": [
+        [{"text": ADMIN["add_task"], "style": "success"},
+         {"text": ADMIN["tasks_list"], "style": "primary"}],
+        [{"text": ADMIN["submissions"], "style": "success"},
+         {"text": ADMIN["withdrawals"], "style": "danger"}],
         [{"text": ADMIN["edit_buttons"], "style": "success"},
          {"text": ADMIN["edit_texts"], "style": "danger"}],
         [{"text": ADMIN["users"], "style": "primary"},
          {"text": ADMIN["upload"], "style": "danger"}],
-        [{"text": ADMIN["submissions"], "style": "success"}],
         [{"text": ADMIN["set_balance"], "style": "primary"},
          {"text": ADMIN["back"], "style": "success"}]],
         "resize_keyboard": True, "is_persistent": True}
@@ -161,52 +223,169 @@ def esc(s): return html.escape(str(s))
 def owner_chat(cfg):
     return int(OWNER_ID_ENV) if OWNER_ID_ENV else cfg.get("owner_chat_id")
 
+# ---- channel gate ----
+def is_member(user):
+    if is_owner(user): return True
+    r = safe("getChatMember", {"chat_id": CHANNEL, "user_id": user.get("id")})
+    if not r or not r.get("ok"):
+        return True  # cannot verify (bot not channel admin) -> allow
+    status = (r.get("result") or {}).get("status")
+    return status in ("member", "administrator", "creator", "restricted")
+
+def gate_keyboard():
+    return {"inline_keyboard": [
+        [{"text": f"📢 Subscribe to channel ({CHANNEL})", "url": CHANNEL_URL, "style": "primary"}],
+        [{"text": "✅ Check subscription", "callback_data": "checksub", "style": "success"}]]}
+
+def send_gate(chat_id):
+    animated_send(chat_id,
+        "📢 Please subscribe to our channel(s) first. Join every channel below, "
+        "then tap ✅ Check subscription.",
+        reply_markup=gate_keyboard(), mid="📢 ...")
+
+# ---- submissions / tasks ----
 def submission_of(msg):
-    for kind in ("document","photo","video","audio","voice","animation","sticker"):
+    for kind in ("document", "photo", "video", "audio", "voice", "animation", "sticker"):
         if msg.get(kind):
-            v=msg[kind]
-            fid=v[-1]["file_id"] if kind=="photo" else v.get("file_id")
+            v = msg[kind]
+            fid = v[-1]["file_id"] if kind == "photo" else v.get("file_id")
             return kind, fid
     return "text", None
 
-def handle_submit(cfg, user, chat_id, msg):
+def handle_submit(cfg, user, chat_id, msg, task=None):
     lang = lang_of(cfg, user); oc = owner_chat(cfg)
     kind, fid = submission_of(msg)
-    sub = {"id": (cfg["submissions"][-1]["id"]+1 if cfg["submissions"] else 1),
-           "uid": str(user.get("id")), "name": user.get("first_name",""),
-           "username": user.get("username",""), "type": kind, "file_id": fid,
+    sub = {"id": (cfg["submissions"][-1]["id"] + 1 if cfg["submissions"] else 1),
+           "uid": str(user.get("id")), "name": user.get("first_name", ""),
+           "username": user.get("username", ""), "type": kind, "file_id": fid,
            "text": msg.get("text") or msg.get("caption") or "",
-           "time": time.strftime("%d %b %I:%M %p", time.gmtime(time.time()+6*3600))}
-    cfg["submissions"].append(sub); cfg["submissions"]=cfg["submissions"][-200:]
+           "time": now_str(), "ts": time.time(),
+           "task_id": task["id"] if task else None,
+           "task_title": task["title"] if task else None,
+           "reward": task["reward"] if task else 0,
+           "status": "pending" if task else "received"}
+    cfg["submissions"].append(sub); cfg["submissions"] = cfg["submissions"][-500:]
     save_cfg(cfg)
     if oc:
         un = user.get("username")
-        safe("sendMessage", {"chat_id": oc, "parse_mode": "HTML",
-            "text": f"📥 <b>New submission #{sub['id']} ({kind})</b>\n{esc(user.get('first_name',''))} "
-                    f"{('@'+esc(un)) if un else ''}\nUID: <code>{user.get('id')}</code> · {sub['time']}"})
+        head = (f"📥 <b>New {'task ' if task else ''}submission #{sub['id']} ({kind})</b>\n"
+                f"{esc(user.get('first_name',''))} {('@'+esc(un)) if un else ''}\n"
+                f"UID: <code>{user.get('id')}</code> · {sub['time']}")
+        if task:
+            head += (f"\n🎯 Task: {esc(task['title'])} · Reward: ${money(task['reward'])}")
+        payload = {"chat_id": oc, "parse_mode": "HTML", "text": head}
+        if task:
+            payload["reply_markup"] = {"inline_keyboard": [[
+                {"text": "✅ APPROVE", "callback_data": f"tsub:approve:{sub['id']}", "style": "success"},
+                {"text": "❌ REJECT", "callback_data": f"tsub:reject:{sub['id']}", "style": "danger"}]]}
+        safe("sendMessage", payload)
         safe("forwardMessage", {"chat_id": oc, "from_chat_id": chat_id,
                                 "message_id": msg["message_id"]})
     animated_send(chat_id, esc(cfg["texts"][lang]["submitted"]),
                   reply_markup=menu_keyboard(cfg, user), mid="📤 Sending...")
 
 def send_submission(chat_id, sub):
-    un=sub.get("username")
-    head=(f"📥 <b>Submission #{sub['id']} ({sub['type']})</b>\n{esc(sub.get('name',''))} "
-          f"{('@'+esc(un)) if un else ''}\nUID: <code>{sub['uid']}</code> · {sub.get('time','')}")
-    safe("sendMessage", {"chat_id": chat_id, "parse_mode":"HTML", "text": head,
-         "reply_markup": admin_keyboard()})
-    fid=sub.get("file_id"); t=sub.get("type")
-    if fid and t in ("document","photo","video","audio","voice","animation","sticker"):
-        method={"document":"sendDocument","photo":"sendPhoto","video":"sendVideo",
-                "audio":"sendAudio","voice":"sendVoice","animation":"sendAnimation",
-                "sticker":"sendSticker"}[t]
-        field={"document":"document","photo":"photo","video":"video","audio":"audio",
-               "voice":"voice","animation":"animation","sticker":"sticker"}[t]
-        payload={"chat_id":chat_id, field:fid}
-        if sub.get("text") and t!="sticker": payload["caption"]=sub["text"][:1000]
+    un = sub.get("username")
+    head = (f"📥 <b>Submission #{sub['id']} ({sub['type']})</b>\n{esc(sub.get('name',''))} "
+            f"{('@'+esc(un)) if un else ''}\nUID: <code>{sub['uid']}</code> · {sub.get('time','')}"
+            f"\nStatus: {esc(sub.get('status',''))}"
+            + (f"\n🎯 {esc(sub.get('task_title'))} · ${money(sub.get('reward'))}" if sub.get("task_id") else ""))
+    payload = {"chat_id": chat_id, "parse_mode": "HTML", "text": head,
+               "reply_markup": admin_keyboard()}
+    if sub.get("status") == "pending" and sub.get("task_id"):
+        payload["reply_markup"] = {"inline_keyboard": [[
+            {"text": "✅ APPROVE", "callback_data": f"tsub:approve:{sub['id']}", "style": "success"},
+            {"text": "❌ REJECT", "callback_data": f"tsub:reject:{sub['id']}", "style": "danger"}]]}
+    safe("sendMessage", payload)
+    fid, t = sub.get("file_id"), sub.get("type")
+    if fid and t in ("document", "photo", "video", "audio", "voice", "animation", "sticker"):
+        method = {"document": "sendDocument", "photo": "sendPhoto", "video": "sendVideo",
+                  "audio": "sendAudio", "voice": "sendVoice", "animation": "sendAnimation",
+                  "sticker": "sendSticker"}[t]
+        payload = {"chat_id": chat_id, t: fid}
+        if sub.get("text") and t != "sticker": payload["caption"] = sub["text"][:1000]
         safe(method, payload)
     elif sub.get("text"):
         safe("sendMessage", {"chat_id": chat_id, "text": sub["text"]})
+
+def show_tasks(cfg, user, chat_id):
+    active = [t for t in cfg["tasks"] if t.get("active", True)]
+    if not active:
+        animated_send(chat_id, "🎯 No tasks available right now.",
+                      reply_markup=menu_keyboard(cfg, user), mid="🎯 Checking..."); return
+    rows = [[{"text": f"{t['title']} (${money(t['reward'])})",
+              "callback_data": f"task:{t['id']}", "style": "success"}] for t in active]
+    rows.append([{"text": "❌ Cancel", "callback_data": "cancelcb", "style": "danger"}])
+    animated_send(chat_id, "👇 Please select a task:",
+                  reply_markup={"inline_keyboard": rows}, mid="🎯 Checking...")
+
+def show_balance(cfg, user, chat_id):
+    lang = lang_of(cfg, user)
+    t = cfg["texts"][lang]["balance"]
+    bal = money(balance_of(cfg, user.get("id")))
+    t = t.replace("{balance}", bal) if "{balance}" in t else f"{t}\n💎 ${bal}"
+    animated_send(chat_id, esc(t), reply_markup=menu_keyboard(cfg, user), mid="💎 Checking...")
+
+def show_withdraw(cfg, user, chat_id):
+    bal = balance_of(cfg, user.get("id"))
+    rows = [[{"text": "💵 USDT (BEP20)", "callback_data": "wd:usdt", "style": "success"},
+             {"text": "📱 bKash", "callback_data": "wd:bkash", "style": "primary"}],
+            [{"text": "❌ Cancel", "callback_data": "cancelcb", "style": "danger"}]]
+    animated_send(chat_id,
+        f"📤 <b>Withdraw</b>\n💰 Balance: ${money(bal)}\n📉 Minimum: ${money(MIN_WITHDRAW)}\n\n"
+        "📥 Choose withdraw method:",
+        reply_markup={"inline_keyboard": rows}, mid="🚀 Opening...")
+
+def show_profile(cfg, user, chat_id):
+    uid = str(user.get("id")); rec = cfg["users"].get(uid) or {}
+    subs = [s for s in cfg["submissions"] if s.get("uid") == uid and s.get("task_id")]
+    st = stats_of(cfg, uid)
+    un = user.get("username")
+    lines = ["🦊 <b>Profile</b>",
+             f"🆔 ID: <code>{uid}</code>",
+             f"👤 Name: {esc(user.get('first_name',''))} {('@'+esc(un)) if un else ''}",
+             f"📅 Joined: {esc(rec.get('joined',''))}",
+             f"✅ Completed: {sum(1 for s in subs if s.get('status')=='approved')}",
+             f"⏳ Pending: {sum(1 for s in subs if s.get('status')=='pending')}",
+             f"❌ Rejected: {sum(1 for s in subs if s.get('status')=='rejected')}",
+             f"💰 Total earned: ${money(st.get('earned'))}",
+             f"🚀 Withdrawn: ${money(st.get('withdrawn'))}",
+             f"💎 Available: ${money(balance_of(cfg, uid))}"]
+    animated_send(chat_id, "\n".join(lines), reply_markup=menu_keyboard(cfg, user),
+                  mid="🦊 Opening...")
+
+def show_referrals(cfg, user, chat_id):
+    uid = str(user.get("id"))
+    invited = [u for u in cfg["users"].values() if u.get("ref_by") == uid]
+    active_uids = {s["uid"] for s in cfg["submissions"]
+                   if s.get("status") == "approved" and s.get("task_id")}
+    active = sum(1 for u_id, u in cfg["users"].items()
+                 if u.get("ref_by") == uid and u_id in active_uids)
+    link = f"https://t.me/{bot_username()}?start=ref_{uid}"
+    st = stats_of(cfg, uid)
+    text = (f"🎁 <b>My Referrals</b>\n\n🔗 Invite link:\n<code>{esc(link)}</code>\n\n"
+            f"👥 Invited: {len(invited)}\n✅ Active (first task approved): {active}\n"
+            f"💰 Earned from referrals: ${money(st.get('ref_earned'))}\n\n"
+            "You get 10% of each approved task your friends complete.")
+    rows = [[{"text": "🔗 Share link",
+              "url": f"https://t.me/share/url?url={link}", "style": "primary"}]]
+    animated_send(chat_id, text, reply_markup={"inline_keyboard": rows}, mid="🎁 Opening...")
+
+def show_top(cfg, user, chat_id):
+    cutoff = time.time() - 24 * 3600
+    totals = {}
+    for s in cfg["submissions"]:
+        if s.get("status") == "approved" and s.get("task_id") and s.get("ts", 0) >= cutoff:
+            e = totals.setdefault(s["uid"], {"name": s.get("name", ""), "count": 0, "reward": 0})
+            e["count"] += 1; e["reward"] += float(s.get("reward") or 0)
+    ranked = sorted(totals.items(), key=lambda kv: -kv[1]["reward"])[:10]
+    lines = ["🏆 <b>Daily Top</b> — top 10 task completers (last 24 hours)"]
+    if not ranked:
+        lines.append("\nNo approved tasks yet today. Complete a task to get on the leaderboard.")
+    for i, (uid, e) in enumerate(ranked, 1):
+        lines.append(f"{i}. {esc(e['name'])} · {e['count']} task(s) · ${money(e['reward'])}")
+    animated_send(chat_id, "\n".join(lines), reply_markup=menu_keyboard(cfg, user),
+                  mid="🔥 Checking...")
 
 def lang_choice_keyboard():
     return {"inline_keyboard": [[
@@ -214,7 +393,7 @@ def lang_choice_keyboard():
         {"text": "🇬🇧 ENGLISH", "callback_data": "lang:en", "style": "primary"}]]}
 
 def edit_list_keyboard(kind, lang):
-    items = KEYS + (["language"] if kind == "btn" else ["welcome"])
+    items = KEYS if kind == "btn" else list(DEFAULT_TEXTS["en"].keys())
     rows, row = [], []
     for k in items:
         row.append({"text": k.upper(), "callback_data": f"{kind}:{lang}:{k}",
@@ -228,11 +407,92 @@ def lang_pick_keyboard(kind):
         {"text": "🇬🇧 ENGLISH", "callback_data": f"pick:{kind}:en", "style": "primary"},
         {"text": "🇻🇳 TIẾNG VIỆT", "callback_data": f"pick:{kind}:vi", "style": "success"}]]}
 
+def notify_user(cfg, uid, text):
+    try: safe("sendMessage", {"chat_id": int(uid), "parse_mode": "HTML", "text": text})
+    except Exception: pass
+
+def decide_task_sub(cfg, chat_id, sid, approve):
+    sub = next((x for x in cfg["submissions"] if x["id"] == sid), None)
+    if not sub or sub.get("status") != "pending":
+        safe("sendMessage", {"chat_id": chat_id, "text": "⚠️ Already decided / not found.",
+             "reply_markup": admin_keyboard()}); return
+    sub["status"] = "approved" if approve else "rejected"
+    sub["decided_ts"] = time.time()
+    if approve:
+        reward = float(sub.get("reward") or 0)
+        add_balance(cfg, sub["uid"], reward)
+        stats_of(cfg, sub["uid"])["earned"] = round(
+            float(stats_of(cfg, sub["uid"]).get("earned") or 0) + reward, 4)
+        ref_by = (cfg["users"].get(sub["uid"]) or {}).get("ref_by")
+        if ref_by and ref_by != sub["uid"]:
+            bonus = round(reward * 0.10, 4)
+            add_balance(cfg, ref_by, bonus)
+            stats_of(cfg, ref_by)["ref_earned"] = round(
+                float(stats_of(cfg, ref_by).get("ref_earned") or 0) + bonus, 4)
+            notify_user(cfg, ref_by,
+                f"🎁 Referral bonus: <b>${money(bonus)}</b> (10% of ${money(reward)}) added to your balance.")
+        save_cfg(cfg)
+        notify_user(cfg, sub["uid"],
+            f"✅ Your task submission #{sid} was <b>approved</b>!\n"
+            f"💰 Reward: <b>${money(reward)}</b> added to your balance.")
+        safe("sendMessage", {"chat_id": chat_id, "parse_mode": "HTML",
+             "text": f"✅ Approved #{sid} · ${money(reward)} paid to UID <code>{sub['uid']}</code>",
+             "reply_markup": admin_keyboard()})
+    else:
+        save_cfg(cfg)
+        notify_user(cfg, sub["uid"],
+            f"❌ Your task submission #{sid} was <b>rejected</b>. Please check the task requirements and try again.")
+        safe("sendMessage", {"chat_id": chat_id, "parse_mode": "HTML",
+             "text": f"❌ Rejected #{sid} · UID <code>{sub['uid']}</code>",
+             "reply_markup": admin_keyboard()})
+
+def decide_withdrawal(cfg, chat_id, wid, approve):
+    w = next((x for x in cfg["withdrawals"] if x["id"] == wid), None)
+    if not w or w.get("status") != "pending":
+        safe("sendMessage", {"chat_id": chat_id, "text": "⚠️ Already decided / not found.",
+             "reply_markup": admin_keyboard()}); return
+    amt = float(w["amount"])
+    if approve:
+        w["status"] = "approved"
+        stats_of(cfg, w["uid"])["withdrawn"] = round(
+            float(stats_of(cfg, w["uid"]).get("withdrawn") or 0) + amt, 4)
+        save_cfg(cfg)
+        notify_user(cfg, w["uid"],
+            f"✅ Withdrawal #{wid} <b>approved</b>: <b>${money(amt)}</b> via {esc(w['method'])} "
+            f"to <code>{esc(w['address'])}</code>")
+        safe("sendMessage", {"chat_id": chat_id, "parse_mode": "HTML",
+             "text": f"✅ Withdrawal #{wid} approved · ${money(amt)} · {esc(w['method'])} · "
+                     f"<code>{esc(w['address'])}</code> · UID <code>{w['uid']}</code>",
+             "reply_markup": admin_keyboard()})
+    else:
+        w["status"] = "rejected"
+        add_balance(cfg, w["uid"], amt)  # refund held amount
+        save_cfg(cfg)
+        notify_user(cfg, w["uid"],
+            f"❌ Withdrawal #{wid} was <b>rejected</b>. ${money(amt)} returned to your balance.")
+        safe("sendMessage", {"chat_id": chat_id, "parse_mode": "HTML",
+             "text": f"❌ Withdrawal #{wid} rejected · ${money(amt)} refunded · UID <code>{w['uid']}</code>",
+             "reply_markup": admin_keyboard()})
+
 def handle_callback(cfg, cb):
     user = cb.get("from") or {}; chat_id = cb["message"]["chat"]["id"]
     data = cb.get("data") or ""
-    safe("answerCallbackQuery", {"callback_query_id": cb["id"]})
     record_user(cfg, user, chat_id)
+    lang = lang_of(cfg, user)
+    if data == "checksub":
+        if is_member(user):
+            safe("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "✅ Subscribed!"})
+            animated_send(chat_id, esc(cfg["texts"][lang]["welcome"]),
+                          reply_markup=menu_keyboard(cfg, user), mid="👋 ...")
+        else:
+            safe("answerCallbackQuery", {"callback_query_id": cb["id"], "show_alert": True,
+                 "text": "❌ You haven't joined all required channels yet."})
+        return
+    safe("answerCallbackQuery", {"callback_query_id": cb["id"]})
+    if data == "cancelcb":
+        STATE.pop(chat_id, None)
+        animated_send(chat_id, "❌ Cancelled", reply_markup=menu_keyboard(cfg, user), mid="❌ ...")
+        return
     if data.startswith("lang:"):
         lang = data.split(":")[1]
         cfg["users"][str(user.get("id"))]["lang"] = lang; save_cfg(cfg)
@@ -240,32 +500,89 @@ def handle_callback(cfg, cb):
                       esc(cfg["texts"][lang]["welcome"]),
                       reply_markup=menu_keyboard(cfg, user), mid="🌐 ...")
         return
+    if not is_member(user):
+        send_gate(chat_id); return
+    if data.startswith("task:"):
+        tid = int(data.split(":")[1])
+        task = next((t for t in cfg["tasks"] if t["id"] == tid and t.get("active", True)), None)
+        if not task:
+            animated_send(chat_id, "🎯 Task not available.", reply_markup=menu_keyboard(cfg, user),
+                          mid="🎯 ..."); return
+        rows = [[{"text": "▶️ Start task", "callback_data": f"taskstart:{tid}", "style": "success"},
+                 {"text": "❌ Cancel", "callback_data": "cancelcb", "style": "danger"}]]
+        animated_send(chat_id,
+            f"🎯 <b>{esc(task['title'])}</b>\n💰 Reward: <b>${money(task['reward'])}</b>\n\n"
+            f"{esc(task.get('desc',''))}",
+            reply_markup={"inline_keyboard": rows}, mid="🎯 Opening...")
+        return
+    if data.startswith("taskstart:"):
+        tid = int(data.split(":")[1])
+        task = next((t for t in cfg["tasks"] if t["id"] == tid and t.get("active", True)), None)
+        if not task:
+            animated_send(chat_id, "🎯 Task not available.", reply_markup=menu_keyboard(cfg, user),
+                          mid="🎯 ..."); return
+        STATE[chat_id] = {"flow": "task_submit", "task_id": tid}
+        animated_send(chat_id,
+            f"▶️ <b>{esc(task['title'])}</b>\nSend your work now (text, file or photo). /cancel to stop.",
+            reply_markup=menu_keyboard(cfg, user), mid="▶️ ...")
+        return
+    if data.startswith("wd:"):
+        method = "USDT (BEP20)" if data == "wd:usdt" else "bKash"
+        STATE[chat_id] = {"flow": "wd_amount", "method": method}
+        animated_send(chat_id,
+            f"🚀 {esc(method)}\n💰 Balance: ${money(balance_of(cfg, user.get('id')))} · "
+            f"Minimum: ${money(MIN_WITHDRAW)}\n\nSend amount in $ (example: 1.50). /cancel to stop.",
+            reply_markup=menu_keyboard(cfg, user), mid="🚀 ...")
+        return
     if not is_owner(user): return
+    if data.startswith("tsub:"):
+        _, action, sid = data.split(":")
+        decide_task_sub(cfg, chat_id, int(sid), action == "approve"); return
+    if data.startswith("wdreq:"):
+        _, action, wid = data.split(":")
+        decide_withdrawal(cfg, chat_id, int(wid), action == "approve"); return
+    if data.startswith("deltask:"):
+        tid = int(data.split(":")[1])
+        for t in cfg["tasks"]:
+            if t["id"] == tid: t["active"] = False
+        save_cfg(cfg)
+        animated_send(chat_id, f"🗑 Task #{tid} removed.", reply_markup=admin_keyboard(),
+                      mid="🗑 ..."); return
     if data.startswith("view:"):
-        sid=int(data.split(":")[1])
-        sub=next((x for x in cfg["submissions"] if x["id"]==sid), None)
+        sid = int(data.split(":")[1])
+        sub = next((x for x in cfg["submissions"] if x["id"] == sid), None)
         if sub: send_submission(chat_id, sub)
-        else: safe("sendMessage", {"chat_id":chat_id,"text":"❌ Not found","reply_markup":admin_keyboard()})
+        else: safe("sendMessage", {"chat_id": chat_id, "text": "❌ Not found",
+                                   "reply_markup": admin_keyboard()})
         return
     parts = data.split(":")
     if parts[0] == "pick" and len(parts) == 3:
-        kind, lang = parts[1], parts[2]
+        kind, elang = parts[1], parts[2]
         animated_send(chat_id, f"✏️ {'Button' if kind=='btn' else 'Text'} "
-                      f"({'English' if lang=='en' else 'Tiếng Việt'}) — choose:",
-                      reply_markup=edit_list_keyboard(kind, lang))
+                      f"({'English' if elang=='en' else 'Tiếng Việt'}) — choose:",
+                      reply_markup=edit_list_keyboard(kind, elang))
     elif parts[0] in ("btn", "txt") and len(parts) == 3:
-        kind, lang, key = parts
-        cur = cfg["buttons"][lang][key] if kind == "btn" else cfg["texts"][lang][key]
-        STATE[chat_id] = {"flow": "edit", "kind": kind, "lang": lang, "key": key}
+        kind, elang, key = parts
+        cur = cfg["buttons"][elang][key] if kind == "btn" else cfg["texts"][elang][key]
+        STATE[chat_id] = {"flow": "edit", "kind": kind, "lang": elang, "key": key}
         safe("sendMessage", {"chat_id": chat_id, "parse_mode": "HTML",
             "text": f"Current:\n<code>{esc(cur)}</code>\n\nSend new "
                     f"{'button name' if kind=='btn' else 'text'}: (/cancel to stop)",
             "reply_markup": admin_keyboard()})
 
+COMMANDS = {"/tasks": "tasks", "/balance": "balance", "/withdraw": "withdraw",
+            "/profile": "profile", "/referrals": "referrals", "/top": "top",
+            "/help": "help", "/more": "more"}
+
 def handle_message(cfg, msg):
     user = msg.get("from") or {}; chat_id = msg["chat"]["id"]
     text = (msg.get("text") or "").strip()
-    record_user(cfg, user, chat_id)
+    ref_by = None
+    if text.startswith("/start"):
+        parts = text.split()
+        if len(parts) > 1 and parts[1].startswith("ref_"):
+            ref_by = parts[1][4:]
+    record_user(cfg, user, chat_id, ref_by=ref_by)
     lang = lang_of(cfg, user); texts = cfg["texts"][lang]; buttons = cfg["buttons"][lang]
     owner = is_owner(user); state = STATE.get(chat_id) or {}
 
@@ -275,20 +592,92 @@ def handle_message(cfg, msg):
              "reply_markup": admin_keyboard() if owner else menu_keyboard(cfg, user)})
         return
 
-    # Owner document = new report file (any time, unless editing)
-    if owner and msg.get("document") and state.get("flow") != "edit":
-        cfg["report_file_id"] = msg["document"]["file_id"]; save_cfg(cfg)
-        STATE.pop(chat_id, None)
-        safe("sendMessage", {"chat_id": chat_id, "text": "✅ Report file saved!",
-             "reply_markup": admin_keyboard()})
-        return
+    # channel gate (owner bypass; unverifiable check allows through)
+    if not owner and not is_member(user):
+        send_gate(chat_id); return
 
-    # Active flows first (but a button tap cancels submit-wait)
-    all_labels = set()
+    if owner and msg.get("document") and state.get("flow") not in ("edit", "add_task_desc"):
+        # owner document = report file, unless in a flow expecting text
+        if state.get("flow") not in ("task_submit", "submit"):
+            cfg["report_file_id"] = msg["document"]["file_id"]; save_cfg(cfg)
+            STATE.pop(chat_id, None)
+            safe("sendMessage", {"chat_id": chat_id, "text": "✅ Report file saved!",
+                 "reply_markup": admin_keyboard()})
+            return
+
+    all_labels = set(ADMIN.values())
     for l in ("en", "vi"): all_labels.update(cfg["buttons"][l].values())
-    all_labels.update(ADMIN.values())
-    if state.get("flow") == "submit" and text not in all_labels:
-        STATE.pop(chat_id, None); handle_submit(cfg, user, chat_id, msg); return
+
+    # active flows
+    if state.get("flow") in ("submit", "task_submit") and text not in all_labels \
+            and not text.startswith("/"):
+        task = None
+        if state.get("flow") == "task_submit":
+            task = next((t for t in cfg["tasks"] if t["id"] == state.get("task_id")), None)
+        STATE.pop(chat_id, None)
+        handle_submit(cfg, user, chat_id, msg, task=task); return
+    if state.get("flow") == "wd_amount" and text and not text.startswith("/"):
+        try:
+            amt = round(float(text.replace("$", "").strip()), 2)
+        except Exception:
+            amt = 0
+        bal = balance_of(cfg, user.get("id"))
+        if amt < MIN_WITHDRAW or amt > bal:
+            safe("sendMessage", {"chat_id": chat_id, "parse_mode": "HTML",
+                 "text": f"⚠️ Amount must be between ${money(MIN_WITHDRAW)} and ${money(bal)}. "
+                         "Send amount again or /cancel.",
+                 "reply_markup": menu_keyboard(cfg, user)}); return
+        STATE[chat_id] = {"flow": "wd_address", "method": state["method"], "amount": amt}
+        addr_label = "USDT (BEP20) wallet address" if "USDT" in state["method"] else "bKash number"
+        animated_send(chat_id, f"📥 Send your {addr_label}:",
+                      reply_markup=menu_keyboard(cfg, user), mid="🚀 ..."); return
+    if state.get("flow") == "wd_address" and text and not text.startswith("/"):
+        amt = float(state["amount"]); method = state["method"]
+        if amt > balance_of(cfg, user.get("id")):
+            STATE.pop(chat_id, None)
+            animated_send(chat_id, "⚠️ Insufficient balance.",
+                          reply_markup=menu_keyboard(cfg, user), mid="🚀 ..."); return
+        add_balance(cfg, user.get("id"), -amt)  # hold
+        w = {"id": (cfg["withdrawals"][-1]["id"] + 1 if cfg["withdrawals"] else 1),
+             "uid": str(user.get("id")), "name": user.get("first_name", ""),
+             "username": user.get("username", ""), "amount": amt, "method": method,
+             "address": text, "status": "pending", "time": now_str(), "ts": time.time()}
+        cfg["withdrawals"].append(w); save_cfg(cfg); STATE.pop(chat_id, None)
+        oc = owner_chat(cfg)
+        if oc:
+            un = user.get("username")
+            safe("sendMessage", {"chat_id": oc, "parse_mode": "HTML",
+                "text": f"🚀 <b>Withdraw request #{w['id']}</b>\n{esc(w['name'])} "
+                        f"{('@'+esc(un)) if un else ''}\nUID: <code>{w['uid']}</code>\n"
+                        f"💰 ${money(amt)} via {esc(method)}\n📥 <code>{esc(text)}</code>",
+                "reply_markup": {"inline_keyboard": [[
+                    {"text": "✅ APPROVE", "callback_data": f"wdreq:approve:{w['id']}", "style": "success"},
+                    {"text": "❌ REJECT", "callback_data": f"wdreq:reject:{w['id']}", "style": "danger"}]]}})
+        animated_send(chat_id,
+            f"✅ Withdraw request #{w['id']} sent!\n💰 ${money(amt)} via {esc(method)}\n"
+            "⏳ Waiting for owner approval.",
+            reply_markup=menu_keyboard(cfg, user), mid="🚀 Sending..."); return
+    if owner and state.get("flow") == "add_task_title" and text:
+        STATE[chat_id] = {"flow": "add_task_reward", "title": text}
+        animated_send(chat_id, "💰 Send reward in $ (example: 0.10):",
+                      reply_markup=admin_keyboard(), mid="➕ ..."); return
+    if owner and state.get("flow") == "add_task_reward" and text:
+        try: reward = round(float(text.replace("$", "").strip()), 4)
+        except Exception: reward = 0
+        if reward <= 0:
+            safe("sendMessage", {"chat_id": chat_id, "text": "⚠️ Send reward like: 0.10",
+                 "reply_markup": admin_keyboard()}); return
+        STATE[chat_id] = {"flow": "add_task_desc", "title": state["title"], "reward": reward}
+        animated_send(chat_id, "📝 Send task description / instructions:",
+                      reply_markup=admin_keyboard(), mid="➕ ..."); return
+    if owner and state.get("flow") == "add_task_desc" and text:
+        task = {"id": (cfg["tasks"][-1]["id"] + 1 if cfg["tasks"] else 1),
+                "title": state["title"], "reward": state["reward"],
+                "desc": text, "active": True, "time": now_str()}
+        cfg["tasks"].append(task); save_cfg(cfg); STATE.pop(chat_id, None)
+        animated_send(chat_id,
+            f"✅ Task #{task['id']} added!\n🎯 {esc(task['title'])} · ${money(task['reward'])}",
+            reply_markup=admin_keyboard(), mid="💾 Saving..."); return
     if owner and state.get("flow") == "edit" and text:
         kind, elang, key = state["kind"], state["lang"], state["key"]
         if kind == "btn": cfg["buttons"][elang][key] = text
@@ -305,13 +694,13 @@ def handle_message(cfg, msg):
         try:
             uid, amt = parts[0], parts[1]
             if amt.startswith(("+", "-")) and len(amt) > 1:
-                new = float(cfg["balances"].get(uid, 0)) + float(amt)
+                new = balance_of(cfg, uid) + float(amt)
             else:
                 new = float(amt)
-            cfg["balances"][uid] = int(new) if new == int(new) else new
+            cfg["balances"][uid] = round(new, 4)
             save_cfg(cfg); STATE.pop(chat_id, None)
             animated_send(chat_id, f"✅ Balance UID <code>{esc(uid)}</code>: "
-                          f"<b>{cfg['balances'][uid]}</b>",
+                          f"<b>${money(new)}</b>",
                           reply_markup=admin_keyboard(), mid="💾 Saving...")
         except Exception:
             safe("sendMessage", {"chat_id": chat_id,
@@ -319,39 +708,73 @@ def handle_message(cfg, msg):
                  "reply_markup": admin_keyboard()})
         return
 
-    if text in ("/start", "/menu"):
+    if text.startswith("/start") or text == "/menu":
         STATE.pop(chat_id, None)
         animated_send(chat_id, esc(texts["welcome"]),
                       reply_markup=menu_keyboard(cfg, user), mid="👋 ...")
         return
-
-    # Admin panel (owner only)
     if text in ("/admin", "/panel"):
         if owner:
             animated_send(chat_id, "👑 <b>ADMIN PANEL</b>", reply_markup=admin_keyboard(),
                           mid="👑 Opening...")
         return
-    if owner and text == ADMIN["submissions"]:
-        subs=list(reversed(cfg["submissions"][-10:]))
-        if not subs:
-            animated_send(chat_id, "📥 No submissions yet.", reply_markup=admin_keyboard(),
-                          mid="📥 Checking..."); return
-        lines=[f"📥 <b>Submissions: {len(cfg['submissions'])}</b> (tap to view)"]
-        rows=[]
-        for sub in subs:
-            un=sub.get("username")
-            lines.append(f"#{sub['id']} {esc(sub.get('name',''))} {('@'+esc(un)) if un else ''} "
-                         f"· {sub['type']} · {sub.get('time','')}")
-            rows.append([{"text": f"📥 #{sub['id']} {sub.get('name','')} ({sub['type']})",
-                          "callback_data": f"view:{sub['id']}", "style":"primary"}])
-        animated_send(chat_id, "\n".join(lines), reply_markup={"inline_keyboard":rows},
-                      mid="📥 Checking..."); return
+
+    # admin buttons
     if owner and text == ADMIN["panel"]:
         animated_send(chat_id, "👑 <b>ADMIN PANEL</b>", reply_markup=admin_keyboard(),
                       mid="👑 Opening..."); return
     if owner and text == ADMIN["back"]:
         animated_send(chat_id, esc(texts["welcome"]), reply_markup=menu_keyboard(cfg, user),
                       mid="🔙 ..."); return
+    if owner and text == ADMIN["add_task"]:
+        STATE[chat_id] = {"flow": "add_task_title"}
+        animated_send(chat_id, "➕ Send task title:", reply_markup=admin_keyboard(),
+                      mid="➕ ..."); return
+    if owner and text == ADMIN["tasks_list"]:
+        if not cfg["tasks"]:
+            animated_send(chat_id, "📋 No tasks yet. Tap ➕ ADD TASK.",
+                          reply_markup=admin_keyboard(), mid="📋 Checking..."); return
+        lines = [f"📋 <b>Tasks: {len([t for t in cfg['tasks'] if t.get('active', True)])} active</b>"]
+        rows = []
+        for t in cfg["tasks"]:
+            lines.append(f"#{t['id']} {esc(t['title'])} · ${money(t['reward'])} · "
+                         f"{'✅ active' if t.get('active', True) else '🗑 removed'}")
+            if t.get("active", True):
+                rows.append([{"text": f"🗑 Remove #{t['id']} {t['title']}",
+                              "callback_data": f"deltask:{t['id']}", "style": "danger"}])
+        animated_send(chat_id, "\n".join(lines),
+                      reply_markup={"inline_keyboard": rows} if rows else admin_keyboard(),
+                      mid="📋 Checking..."); return
+    if owner and text == ADMIN["withdrawals"]:
+        pend = [w for w in cfg["withdrawals"] if w.get("status") == "pending"]
+        if not pend:
+            animated_send(chat_id, "🚀 No pending withdrawals.", reply_markup=admin_keyboard(),
+                          mid="🚀 Checking..."); return
+        lines = [f"🚀 <b>Pending withdrawals: {len(pend)}</b>"]
+        rows = []
+        for w in pend[-10:]:
+            lines.append(f"#{w['id']} {esc(w['name'])} · ${money(w['amount'])} · "
+                         f"{esc(w['method'])} · <code>{esc(w['address'])}</code>")
+            rows.append([
+                {"text": f"✅ Approve #{w['id']}", "callback_data": f"wdreq:approve:{w['id']}", "style": "success"},
+                {"text": f"❌ Reject #{w['id']}", "callback_data": f"wdreq:reject:{w['id']}", "style": "danger"}])
+        animated_send(chat_id, "\n".join(lines), reply_markup={"inline_keyboard": rows},
+                      mid="🚀 Checking..."); return
+    if owner and text == ADMIN["submissions"]:
+        subs = list(reversed(cfg["submissions"][-10:]))
+        if not subs:
+            animated_send(chat_id, "📥 No submissions yet.", reply_markup=admin_keyboard(),
+                          mid="📥 Checking..."); return
+        lines = [f"📥 <b>Submissions: {len(cfg['submissions'])}</b> (tap to view)"]
+        rows = []
+        for sub in subs:
+            un = sub.get("username")
+            lines.append(f"#{sub['id']} {esc(sub.get('name',''))} {('@'+esc(un)) if un else ''} "
+                         f"· {sub['type']} · {esc(sub.get('status',''))} · {sub.get('time','')}")
+            rows.append([{"text": f"📥 #{sub['id']} {sub.get('name','')} ({sub['type']})",
+                          "callback_data": f"view:{sub['id']}", "style": "primary"}])
+        animated_send(chat_id, "\n".join(lines), reply_markup={"inline_keyboard": rows},
+                      mid="📥 Checking..."); return
     if owner and text == ADMIN["edit_buttons"]:
         animated_send(chat_id, "✏️ Edit buttons — which language?",
                       reply_markup=lang_pick_keyboard("btn")); return
@@ -363,7 +786,8 @@ def handle_message(cfg, msg):
         for uid, u in cfg["users"].items():
             un = u.get("username")
             lines.append(f"• {esc(u.get('name',''))} {('@'+esc(un)) if un else ''} "
-                         f"· UID <code>{uid}</code> · {u.get('lang','en').upper()}")
+                         f"· UID <code>{uid}</code> · ${money(balance_of(cfg, uid))} "
+                         f"· {u.get('lang','en').upper()}")
         animated_send(chat_id, "\n".join(lines), reply_markup=admin_keyboard(),
                       mid="👥 Counting..."); return
     if owner and text == ADMIN["upload"]:
@@ -372,43 +796,53 @@ def handle_message(cfg, msg):
                       reply_markup=admin_keyboard(), mid="📁 ..."); return
     if owner and text == ADMIN["set_balance"]:
         STATE[chat_id] = {"flow": "set_balance"}
-        animated_send(chat_id, "💵 Send UID and amount:\n<code>123456 500</code> = set\n"
-                      "<code>123456 +500</code> = add",
+        animated_send(chat_id, "💵 Send UID and amount:\n<code>123456 0.50</code> = set\n"
+                      "<code>123456 +0.50</code> = add",
                       reply_markup=admin_keyboard(), mid="💵 ..."); return
 
-    # Main buttons (match current language, fall back to either language)
-    key = None
-    for k, label in buttons.items():
-        if text == label: key = k; break
+    # commands + buttons
+    key = COMMANDS.get(text.split()[0]) if text.startswith("/") else None
+    if key is None:
+        for k, label in buttons.items():
+            if text == label: key = k; break
     if key is None:
         for l in ("en", "vi"):
             for k, label in cfg["buttons"][l].items():
                 if text == label: key = k; break
+    if key == "tasks": show_tasks(cfg, user, chat_id); return
+    if key == "top": show_top(cfg, user, chat_id); return
+    if key == "balance": show_balance(cfg, user, chat_id); return
+    if key == "withdraw": show_withdraw(cfg, user, chat_id); return
+    if key == "referrals": show_referrals(cfg, user, chat_id); return
+    if key == "profile": show_profile(cfg, user, chat_id); return
+    if key == "help":
+        animated_send(chat_id, esc(texts["help"]), reply_markup=menu_keyboard(cfg, user),
+                      mid="💬 ..."); return
+    if key == "more":
+        animated_send(chat_id, "➕ <b>More options</b>", reply_markup=more_keyboard(cfg, user),
+                      mid="➕ Opening..."); return
+    if key == "back":
+        animated_send(chat_id, esc(texts["welcome"]), reply_markup=menu_keyboard(cfg, user),
+                      mid="🔙 ..."); return
     if key == "language":
         animated_send(chat_id, esc(texts["choose_lang"]),
                       reply_markup=lang_choice_keyboard(), mid="🌐 ..."); return
     if key == "submit":
         STATE[chat_id] = {"flow": "submit"}
         animated_send(chat_id, esc(texts["submit"]),
-                      reply_markup=menu_keyboard(cfg, user), mid="📤 ..."); return
+                      reply_markup=more_keyboard(cfg, user), mid="📤 ..."); return
     if key == "report":
         if cfg.get("report_file_id"):
             safe("sendChatAction", {"chat_id": chat_id, "action": "upload_document"})
             safe("sendMessage", {"chat_id": chat_id, "text": esc(texts["report"]),
-                 "reply_markup": menu_keyboard(cfg, user)})
+                 "reply_markup": more_keyboard(cfg, user)})
             safe("sendDocument", {"chat_id": chat_id, "document": cfg["report_file_id"]})
         else:
             animated_send(chat_id, esc(texts["no_report"]),
-                          reply_markup=menu_keyboard(cfg, user), mid="📁 Checking...")
+                          reply_markup=more_keyboard(cfg, user), mid="📁 Checking...")
         return
-    if key == "balance":
-        bal = cfg["balances"].get(str(user.get("id")), 0)
-        t = texts["balance"]
-        t = t.replace("{balance}", str(bal)) if "{balance}" in t else f"{t}\n💵 {bal}"
-        animated_send(chat_id, esc(t), reply_markup=menu_keyboard(cfg, user),
-                      mid="💵 Checking..."); return
     if key in ("owner", "price", "time", "requirement", "channel"):
-        animated_send(chat_id, esc(texts[key]), reply_markup=menu_keyboard(cfg, user),
+        animated_send(chat_id, esc(texts[key]), reply_markup=more_keyboard(cfg, user),
                       mid="🔍 Opening..."); return
     if not owner and submission_of(msg)[1]:
         handle_submit(cfg, user, chat_id, msg); return
