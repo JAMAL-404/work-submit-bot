@@ -20,59 +20,82 @@ BOT_USERNAME = None
 
 KEYS = ["tasks", "top", "balance", "withdraw", "referrals", "profile", "more",
         "submit", "owner", "price", "time", "requirement", "report", "channel", "language", "back"]
+# Premium iOS-glass inspired labels (Telegram buttons cannot be glass,
+# so the look comes from clean emoji framing + styled cards in messages)
 DEFAULT_BUTTONS = {
-    "en": {"tasks": "🎯 TASKS", "top": "🔥 TOP", "balance": "💎 BALANCE",
-           "withdraw": "🚀 WITHDRAW", "referrals": "🎁 MY REFERRALS", "profile": "🦊 PROFILE",
-           "more": "➕ MORE", "submit": "📤 SUBMIT WORK", "owner": "💎 OWNER",
-           "price": "💰 PRICE LIST", "time": "🕐 SUBMIT TIME", "requirement": "📋 REQUIREMENT",
-           "report": "📁 REPORT FILE", "channel": "🚀 CHANNEL", "language": "🌐 LANGUAGE",
-           "back": "🔙 BACK"},
-    "vi": {"tasks": "🎯 NHIỆM VỤ", "top": "🔥 TOP", "balance": "💎 SỐ DƯ",
-           "withdraw": "🚀 RÚT TIỀN", "referrals": "🎁 GIỚI THIỆU", "profile": "🦊 HỒ SƠ",
-           "more": "➕ THÊM", "submit": "📤 GỬI CÔNG VIỆC", "owner": "💎 CHỦ SỞ HỮU",
-           "price": "💰 BẢNG GIÁ", "time": "🕐 THỜI GIAN GỬI", "requirement": "📋 YÊU CẦU",
-           "report": "📁 FILE BÁO CÁO", "channel": "🚀 KÊNH", "language": "🌐 NGÔN NGỮ",
-           "back": "🔙 QUAY LẠI"},
+    "en": {"tasks": "✨🎯 TASKS", "top": "🫧🔥 TOP", "balance": "💎✨ BALANCE",
+           "withdraw": "🚀💸 WITHDRAW", "referrals": "🎁✨ REFERRALS", "profile": "🦊💠 PROFILE",
+           "more": "🫧➕ MORE", "submit": "📤✨ SUBMIT WORK", "owner": "💠 OWNER",
+           "price": "🏷️💰 PRICE LIST", "time": "⏰✨ SUBMIT TIME", "requirement": "📋💠 REQUIREMENT",
+           "report": "🗂️📁 REPORT FILE", "channel": "📣🚀 CHANNEL", "language": "🌐✨ LANGUAGE",
+           "back": "↩️ BACK"},
+    "vi": {"tasks": "✨🎯 NHIỆM VỤ", "top": "🫧🔥 TOP", "balance": "💎✨ SỐ DƯ",
+           "withdraw": "🚀💸 RÚT TIỀN", "referrals": "🎁✨ GIỚI THIỆU", "profile": "🦊💠 HỒ SƠ",
+           "more": "🫧➕ THÊM", "submit": "📤✨ GỬI CÔNG VIỆC", "owner": "💠 CHỦ SỞ HỮU",
+           "price": "🏷️💰 BẢNG GIÁ", "time": "⏰✨ THỜI GIAN GỬI", "requirement": "📋💠 YÊU CẦU",
+           "report": "🗂️📁 FILE BÁO CÁO", "channel": "📣🚀 KÊNH", "language": "🌐✨ NGÔN NGỮ",
+           "back": "↩️ QUAY LẠI"},
 }
+OLD_BUTTON_LABELS = {
+    "🎯 TASKS","🔥 TOP","💎 BALANCE","🚀 WITHDRAW","🎁 MY REFERRALS","🦊 PROFILE",
+    "➕ MORE","📤 SUBMIT WORK","💎 OWNER","💰 PRICE LIST","🕐 SUBMIT TIME",
+    "📋 REQUIREMENT","📁 REPORT FILE","🚀 CHANNEL","🌐 LANGUAGE","🔙 BACK",
+    "🎯 NHIỆM VỤ","💎 SỐ DƯ","🚀 RÚT TIỀN","🎁 GIỚI THIỆU","🦊 HỒ SƠ","➕ THÊM",
+    "📤 GỬI CÔNG VIỆC","💎 CHỦ SỞ HỮU","💰 BẢNG GIÁ","🕐 THỜI GIAN GỬI",
+    "📋 YÊU CẦU","📁 FILE BÁO CÁO","🚀 KÊNH","🌐 NGÔN NGỮ","🔙 QUAY LẠI",
+    "💵 BALANCE","💵 SỐ DƯ"}
+DIV = "🫧✨━━━━━━━━━━━━✨🫧"
 DEFAULT_TEXTS = {
     "en": {
-        "welcome": "👋 Welcome!\nEarn by completing tasks. Choose an option below 👇",
-        "submit": "📤 Send your work now (text, file or photo).",
-        "owner": "💎 Owner: @vlam_ayp",
-        "channel": "🚀 Channel: https://t.me/BETASHOP_ayp",
-        "price": "💰 PRICE LIST\nContact owner for prices.",
-        "time": "🕐 SUBMIT TIME\nContact owner for submit time.",
-        "requirement": "📋 REQUIREMENT\nContact owner for requirements.",
-        "report": "📁 REPORT FILE",
-        "balance": "💎 Your balance: ${balance}",
-        "submitted": "✅ Work submitted! Thank you.",
-        "no_report": "📁 No report file yet.",
-        "choose_lang": "🌐 Choose language / Chọn ngôn ngữ:",
-        "lang_set": "✅ Language: English",
-        "help": "ℹ️ How it works\n🎯 Tasks: pick a task, tap Start, send your work (text/file/photo). Owner approves → reward added to balance.\n🎁 Referrals: you get 10% of each approved task your friends complete.\n🚀 Withdraw: minimum $0.50, USDT (BEP20) or bKash.\n/cancel stops the current step.",
+        "welcome": DIV + "\n👋 𝗪𝗘𝗟𝗖𝗢𝗠𝗘 ✨\n💎 Earn by completing tasks\n🫧 Choose an option below 👇\n" + DIV,
+        "submit": "📤✨ 𝗦𝗨𝗕𝗠𝗜𝗧 𝗪𝗢𝗥𝗞\n" + DIV + "\nSend your work now\n📝 Text · 🗂️ File · 🖼️ Photo",
+        "owner": "💠 𝗢𝗪𝗡𝗘𝗥\n" + DIV + "\n👑 @vlam_ayp",
+        "channel": "📣🚀 𝗖𝗛𝗔𝗡𝗡𝗘𝗟\n" + DIV + "\nhttps://t.me/BETASHOP_ayp",
+        "price": "🏷️💰 𝗣𝗥𝗜𝗖𝗘 𝗟𝗜𝗦𝗧\n" + DIV + "\nContact owner for prices 💠",
+        "time": "⏰✨ 𝗦𝗨𝗕𝗠𝗜𝗧 𝗧𝗜𝗠𝗘\n" + DIV + "\nContact owner for submit time 💠",
+        "requirement": "📋💠 𝗥𝗘𝗤𝗨𝗜𝗥𝗘𝗠𝗘𝗡𝗧\n" + DIV + "\nContact owner for requirements 💠",
+        "report": "🗂️📁 𝗥𝗘𝗣𝗢𝗥𝗧 𝗙𝗜𝗟𝗘 ✨",
+        "balance": "💎✨ 𝗕𝗔𝗟𝗔𝗡𝗖𝗘\n" + DIV + "\n💰 ${balance}",
+        "submitted": "✅✨ 𝗦𝗨𝗕𝗠𝗜𝗧𝗧𝗘𝗗!\n" + DIV + "\n🫧 Thank you — owner will check it.",
+        "no_report": "🗂️ No report file yet.",
+        "choose_lang": "🌐✨ Choose language / Chọn ngôn ngữ:",
+        "lang_set": "✅✨ Language: English",
+        "help": "💬✨ 𝗛𝗢𝗪 𝗜𝗧 𝗪𝗢𝗥𝗞𝗦\n" + DIV + "\n🎯 Tasks: pick a task, tap Start, send your work (text/file/photo). Owner approves → reward added to balance.\n🎁 Referrals: you get 10% of each approved task your friends complete.\n🚀 Withdraw: minimum $0.50, USDT (BEP20) or bKash.\n/cancel stops the current step.",
     },
     "vi": {
-        "welcome": "👋 Chào mừng bạn!\nHoàn thành nhiệm vụ để kiếm tiền. Hãy chọn bên dưới 👇",
-        "submit": "📤 Hãy gửi công việc của bạn ngay (văn bản, file hoặc ảnh).",
-        "owner": "💎 Chủ sở hữu: @vlam_ayp",
-        "channel": "🚀 Kênh: https://t.me/BETASHOP_ayp",
-        "price": "💰 BẢNG GIÁ\nLiên hệ chủ sở hữu để biết giá.",
-        "time": "🕐 THỜI GIAN GỬI\nLiên hệ chủ sở hữu để biết thời gian gửi.",
-        "requirement": "📋 YÊU CẦU\nLiên hệ chủ sở hữu để biết yêu cầu.",
-        "report": "📁 FILE BÁO CÁO",
-        "balance": "💎 Số dư của bạn: ${balance}",
-        "submitted": "✅ Đã gửi công việc! Cảm ơn bạn.",
-        "no_report": "📁 Chưa có file báo cáo.",
-        "choose_lang": "🌐 Choose language / Chọn ngôn ngữ:",
-        "lang_set": "✅ Ngôn ngữ: Tiếng Việt",
-        "help": "ℹ️ Cách hoạt động\n🎯 Nhiệm vụ: chọn nhiệm vụ, bấm Bắt đầu, gửi công việc. Chủ sở hữu duyệt → tiền cộng vào số dư.\n🎁 Giới thiệu: bạn nhận 10% mỗi nhiệm vụ bạn bè hoàn thành.\n🚀 Rút tiền: tối thiểu $0.50, USDT (BEP20) hoặc bKash.\n/cancel để hủy.",
+        "welcome": DIV + "\n👋 𝗖𝗛𝗔̀𝗢 𝗠𝗨̛̀𝗡𝗚 ✨\n💎 Hoàn thành nhiệm vụ để kiếm tiền\n🫧 Hãy chọn bên dưới 👇\n" + DIV,
+        "submit": "📤✨ 𝗚𝗨̛̉𝗜 𝗖𝗢̂𝗡𝗚 𝗩𝗜𝗘̣̂𝗖\n" + DIV + "\nHãy gửi công việc ngay\n📝 Văn bản · 🗂️ File · 🖼️ Ảnh",
+        "owner": "💠 𝗖𝗛𝗨̉ 𝗦𝗢̛̉ 𝗛𝗨̛̃𝗨\n" + DIV + "\n👑 @vlam_ayp",
+        "channel": "📣🚀 𝗞𝗘̂𝗡𝗛\n" + DIV + "\nhttps://t.me/BETASHOP_ayp",
+        "price": "🏷️💰 𝗕𝗔̉𝗡𝗚 𝗚𝗜𝗔́\n" + DIV + "\nLiên hệ chủ sở hữu để biết giá 💠",
+        "time": "⏰✨ 𝗧𝗛𝗢̛̀𝗜 𝗚𝗜𝗔𝗡 𝗚𝗨̛̉𝗜\n" + DIV + "\nLiên hệ chủ sở hữu để biết thời gian gửi 💠",
+        "requirement": "📋💠 𝗬𝗘̂𝗨 𝗖𝗔̂̀𝗨\n" + DIV + "\nLiên hệ chủ sở hữu để biết yêu cầu 💠",
+        "report": "🗂️📁 𝗙𝗜𝗟𝗘 𝗕𝗔́𝗢 𝗖𝗔́𝗢 ✨",
+        "balance": "💎✨ 𝗦𝗢̂́ 𝗗𝗨̛\n" + DIV + "\n💰 ${balance}",
+        "submitted": "✅✨ 𝗗̄𝗔̃ 𝗚𝗨̛̉𝗜!\n" + DIV + "\n🫧 Cảm ơn bạn — chủ sở hữu sẽ kiểm tra.",
+        "no_report": "🗂️ Chưa có file báo cáo.",
+        "choose_lang": "🌐✨ Choose language / Chọn ngôn ngữ:",
+        "lang_set": "✅✨ Ngôn ngữ: Tiếng Việt",
+        "help": "💬✨ 𝗖𝗔́𝗖𝗛 𝗛𝗢𝗔̣𝗧 𝗗̄𝗢̣̂𝗡𝗚\n" + DIV + "\n🎯 Nhiệm vụ: chọn nhiệm vụ, bấm Bắt đầu, gửi công việc. Chủ sở hữu duyệt → tiền cộng vào số dư.\n🎁 Giới thiệu: bạn nhận 10% mỗi nhiệm vụ bạn bè hoàn thành.\n🚀 Rút tiền: tối thiểu $0.50, USDT (BEP20) hoặc bKash.\n/cancel để hủy.",
     },
 }
-ADMIN = {"panel": "👑 ADMIN PANEL", "edit_buttons": "✏️ EDIT BUTTONS",
-         "edit_texts": "📝 EDIT TEXTS", "users": "👥 TOTAL USERS",
-         "upload": "📁 UPLOAD REPORT", "set_balance": "💵 SET BALANCE", "back": "🔙 BACK",
-         "submissions": "📥 SUBMISSIONS", "add_task": "➕ ADD TASK",
-         "tasks_list": "📋 TASKS LIST", "withdrawals": "🚀 WITHDRAWALS"}
+OLD_TEXT_SNIPPETS = ("👋 Welcome!", "👋 Chào mừng bạn!", "📤 Send your work now",
+    "📤 Hãy gửi công việc", "💎 Owner:", "💎 Chủ sở hữu:", "🚀 Channel:",
+    "🚀 Kênh:", "💰 PRICE LIST", "💰 BẢNG GIÁ", "🕐 SUBMIT TIME",
+    "🕐 THỜI GIAN GỬI", "📋 REQUIREMENT", "📋 YÊU CẦU", "📁 REPORT FILE",
+    "📁 FILE BÁO CÁO", "💎 Your balance:", "💎 Số dư của bạn:",
+    "✅ Work submitted!", "✅ Đã gửi công việc!", "📁 No report file yet.",
+    "📁 Chưa có file báo cáo.", "ℹ️ How it works", "ℹ️ Cách hoạt động")
+ADMIN = {"panel": "👑✨ ADMIN PANEL", "edit_buttons": "✏️💠 EDIT BUTTONS",
+         "edit_texts": "📝✨ EDIT TEXTS", "users": "👥💎 TOTAL USERS",
+         "upload": "🗂️📁 UPLOAD REPORT", "set_balance": "💵✨ SET BALANCE", "back": "↩️ BACK",
+         "submissions": "📥✨ SUBMISSIONS", "add_task": "➕🎯 ADD TASK",
+         "tasks_list": "📋💠 TASKS LIST", "withdrawals": "🚀💸 WITHDRAWALS"}
+ADMIN_OLD = {"👑 ADMIN PANEL": "panel", "✏️ EDIT BUTTONS": "edit_buttons",
+             "📝 EDIT TEXTS": "edit_texts", "👥 TOTAL USERS": "users",
+             "📁 UPLOAD REPORT": "upload", "💵 SET BALANCE": "set_balance",
+             "📥 SUBMISSIONS": "submissions", "➕ ADD TASK": "add_task",
+             "📋 TASKS LIST": "tasks_list", "🚀 WITHDRAWALS": "withdrawals"}
 STATE = {}
 
 def load_cfg():
@@ -81,11 +104,15 @@ def load_cfg():
     cfg.setdefault("buttons", {}); cfg.setdefault("texts", {})
     for lang in ("en", "vi"):
         b = dict(DEFAULT_BUTTONS[lang]); b.update(cfg["buttons"].get(lang) or {})
-        # migrate old balance label to new main-menu style only if untouched default
-        if b.get("balance") == "💵 BALANCE": b["balance"] = DEFAULT_BUTTONS[lang]["balance"]
-        if b.get("balance") == "💵 SỐ DƯ": b["balance"] = DEFAULT_BUTTONS[lang]["balance"]
+        # migrate untouched old labels to premium style; owner edits are kept
+        for k in KEYS:
+            if b.get(k) in OLD_BUTTON_LABELS:
+                b[k] = DEFAULT_BUTTONS[lang][k]
         cfg["buttons"][lang] = b
         t = dict(DEFAULT_TEXTS[lang]); t.update(cfg["texts"].get(lang) or {})
+        for k in list(t):
+            if any(t[k].startswith(sn) for sn in OLD_TEXT_SNIPPETS):
+                t[k] = DEFAULT_TEXTS[lang][k]
         if "Regular_Facebook" in t.get("owner", ""):
             t["owner"] = t["owner"].replace("@Regular_Facebook", "@vlam_ayp")
         if "EarningByRafsan" in t.get("channel", ""):
@@ -118,9 +145,9 @@ def bot_username():
     BOT_USERNAME = ((r or {}).get("result") or {}).get("username") or "YOUR_BOT"
     return BOT_USERNAME
 
-def animated_send(chat_id, text, reply_markup=None, mid="🔍 Opening..."):
+def animated_send(chat_id, text, reply_markup=None, mid="🫧✨ Opening..."):
     safe("sendChatAction", {"chat_id": chat_id, "action": "typing"})
-    loading = {"chat_id": chat_id, "text": "⏳ Loading..."}
+    loading = {"chat_id": chat_id, "text": "🫧✨ Loading..."}
     inline = None
     if reply_markup:
         if "inline_keyboard" in reply_markup: inline = reply_markup
@@ -234,12 +261,13 @@ def is_member(user):
 
 def gate_keyboard():
     return {"inline_keyboard": [
-        [{"text": f"📢 Subscribe to channel ({CHANNEL})", "url": CHANNEL_URL, "style": "primary"}],
-        [{"text": "✅ Check subscription", "callback_data": "checksub", "style": "success"}]]}
+        [{"text": f"📣✨ Subscribe to channel ({CHANNEL})", "url": CHANNEL_URL, "style": "primary"}],
+        [{"text": "✅🫧 Check subscription", "callback_data": "checksub", "style": "success"}]]}
 
 def send_gate(chat_id):
     animated_send(chat_id,
-        "📢 Please subscribe to our channel(s) first. Join every channel below, "
+        "📣✨ <b>Join our channel first</b>\n" + DIV + "\n"
+        "🫧 Please subscribe to our channel(s) first. Join every channel below, "
         "then tap ✅ Check subscription.",
         reply_markup=gate_keyboard(), mid="📢 ...")
 
@@ -276,7 +304,7 @@ def handle_submit(cfg, user, chat_id, msg, task=None):
         payload = {"chat_id": oc, "parse_mode": "HTML", "text": head}
         if task:
             payload["reply_markup"] = {"inline_keyboard": [[
-                {"text": "✅ APPROVE", "callback_data": f"tsub:approve:{sub['id']}", "style": "success"},
+                {"text": "✅✨ APPROVE", "callback_data": f"tsub:approve:{sub['id']}", "style": "success"},
                 {"text": "❌ REJECT", "callback_data": f"tsub:reject:{sub['id']}", "style": "danger"}]]}
         safe("sendMessage", payload)
         safe("forwardMessage", {"chat_id": oc, "from_chat_id": chat_id,
@@ -294,7 +322,7 @@ def send_submission(chat_id, sub):
                "reply_markup": admin_keyboard()}
     if sub.get("status") == "pending" and sub.get("task_id"):
         payload["reply_markup"] = {"inline_keyboard": [[
-            {"text": "✅ APPROVE", "callback_data": f"tsub:approve:{sub['id']}", "style": "success"},
+            {"text": "✅✨ APPROVE", "callback_data": f"tsub:approve:{sub['id']}", "style": "success"},
             {"text": "❌ REJECT", "callback_data": f"tsub:reject:{sub['id']}", "style": "danger"}]]}
     safe("sendMessage", payload)
     fid, t = sub.get("file_id"), sub.get("type")
@@ -311,12 +339,12 @@ def send_submission(chat_id, sub):
 def show_tasks(cfg, user, chat_id):
     active = [t for t in cfg["tasks"] if t.get("active", True)]
     if not active:
-        animated_send(chat_id, "🎯 No tasks available right now.",
+        animated_send(chat_id, "✨🎯 <b>TASKS</b>\n" + DIV + "\n🫧 No tasks available right now.",
                       reply_markup=menu_keyboard(cfg, user), mid="🎯 Checking..."); return
-    rows = [[{"text": f"{t['title']} (${money(t['reward'])})",
+    rows = [[{"text": f"✨🎯 {t['title']} · ${money(t['reward'])}",
               "callback_data": f"task:{t['id']}", "style": "success"}] for t in active]
-    rows.append([{"text": "❌ Cancel", "callback_data": "cancelcb", "style": "danger"}])
-    animated_send(chat_id, "👇 Please select a task:",
+    rows.append([{"text": "↩️ Cancel", "callback_data": "cancelcb", "style": "danger"}])
+    animated_send(chat_id, "✨🎯 <b>TASKS</b>\n" + DIV + "\n👇 Please select a task:",
                   reply_markup={"inline_keyboard": rows}, mid="🎯 Checking...")
 
 def show_balance(cfg, user, chat_id):
@@ -324,16 +352,18 @@ def show_balance(cfg, user, chat_id):
     t = cfg["texts"][lang]["balance"]
     bal = money(balance_of(cfg, user.get("id")))
     t = t.replace("{balance}", bal) if "{balance}" in t else f"{t}\n💎 ${bal}"
-    animated_send(chat_id, esc(t), reply_markup=menu_keyboard(cfg, user), mid="💎 Checking...")
+    card = ("╭─ 🫧💎✨ <b>BALANCE</b>\n│ " + esc(t).replace("\n", "\n│ ")
+            + "\n╰─ " + DIV)
+    animated_send(chat_id, card, reply_markup=menu_keyboard(cfg, user), mid="💎✨ Checking...")
 
 def show_withdraw(cfg, user, chat_id):
     bal = balance_of(cfg, user.get("id"))
-    rows = [[{"text": "💵 USDT (BEP20)", "callback_data": "wd:usdt", "style": "success"},
-             {"text": "📱 bKash", "callback_data": "wd:bkash", "style": "primary"}],
-            [{"text": "❌ Cancel", "callback_data": "cancelcb", "style": "danger"}]]
+    rows = [[{"text": "💵✨ USDT (BEP20)", "callback_data": "wd:usdt", "style": "success"},
+             {"text": "📱💠 bKash", "callback_data": "wd:bkash", "style": "primary"}],
+            [{"text": "↩️ Cancel", "callback_data": "cancelcb", "style": "danger"}]]
     animated_send(chat_id,
-        f"📤 <b>Withdraw</b>\n💰 Balance: ${money(bal)}\n📉 Minimum: ${money(MIN_WITHDRAW)}\n\n"
-        "📥 Choose withdraw method:",
+        f"╭─ 🫧🚀💸 <b>WITHDRAW</b>\n│ 💎 Balance: <b>${money(bal)}</b>\n"
+        f"│ 📉 Minimum: ${money(MIN_WITHDRAW)}\n╰─ " + DIV + "\n📥 Choose withdraw method:",
         reply_markup={"inline_keyboard": rows}, mid="🚀 Opening...")
 
 def show_profile(cfg, user, chat_id):
@@ -341,16 +371,17 @@ def show_profile(cfg, user, chat_id):
     subs = [s for s in cfg["submissions"] if s.get("uid") == uid and s.get("task_id")]
     st = stats_of(cfg, uid)
     un = user.get("username")
-    lines = ["🦊 <b>Profile</b>",
-             f"🆔 ID: <code>{uid}</code>",
-             f"👤 Name: {esc(user.get('first_name',''))} {('@'+esc(un)) if un else ''}",
-             f"📅 Joined: {esc(rec.get('joined',''))}",
-             f"✅ Completed: {sum(1 for s in subs if s.get('status')=='approved')}",
-             f"⏳ Pending: {sum(1 for s in subs if s.get('status')=='pending')}",
-             f"❌ Rejected: {sum(1 for s in subs if s.get('status')=='rejected')}",
-             f"💰 Total earned: ${money(st.get('earned'))}",
-             f"🚀 Withdrawn: ${money(st.get('withdrawn'))}",
-             f"💎 Available: ${money(balance_of(cfg, uid))}"]
+    lines = ["╭─ 🫧🦊💠 <b>PROFILE</b> ✨",
+             f"│ 🆔 ID: <code>{uid}</code>",
+             f"│ 👤 Name: <b>{esc(user.get('first_name',''))}</b> {('@'+esc(un)) if un else ''}",
+             f"│ 📅 Joined: {esc(rec.get('joined',''))}",
+             "│ " + DIV,
+             f"│ ✅ Completed: {sum(1 for s in subs if s.get('status')=='approved')}",
+             f"│ ⏳ Pending: {sum(1 for s in subs if s.get('status')=='pending')}",
+             f"│ ❌ Rejected: {sum(1 for s in subs if s.get('status')=='rejected')}",
+             f"│ 💰 Total earned: <b>${money(st.get('earned'))}</b>",
+             f"│ 🚀 Withdrawn: ${money(st.get('withdrawn'))}",
+             f"╰─ 💎 Available: <b>${money(balance_of(cfg, uid))}</b> ✨"]
     animated_send(chat_id, "\n".join(lines), reply_markup=menu_keyboard(cfg, user),
                   mid="🦊 Opening...")
 
@@ -363,11 +394,11 @@ def show_referrals(cfg, user, chat_id):
                  if u.get("ref_by") == uid and u_id in active_uids)
     link = f"https://t.me/{bot_username()}?start=ref_{uid}"
     st = stats_of(cfg, uid)
-    text = (f"🎁 <b>My Referrals</b>\n\n🔗 Invite link:\n<code>{esc(link)}</code>\n\n"
-            f"👥 Invited: {len(invited)}\n✅ Active (first task approved): {active}\n"
-            f"💰 Earned from referrals: ${money(st.get('ref_earned'))}\n\n"
-            "You get 10% of each approved task your friends complete.")
-    rows = [[{"text": "🔗 Share link",
+    text = (f"╭─ 🫧🎁✨ <b>REFERRALS</b>\n│ 🔗 Invite link:\n│ <code>{esc(link)}</code>\n│ "
+            + DIV + f"\n│ 👥 Invited: {len(invited)}\n│ ✅ Active: {active}\n"
+            f"│ 💰 Earned: <b>${money(st.get('ref_earned'))}</b>\n╰─ ✨ You get 10% of each "
+            "approved task your friends complete.")
+    rows = [[{"text": "🔗✨ Share link",
               "url": f"https://t.me/share/url?url={link}", "style": "primary"}]]
     animated_send(chat_id, text, reply_markup={"inline_keyboard": rows}, mid="🎁 Opening...")
 
@@ -379,18 +410,19 @@ def show_top(cfg, user, chat_id):
             e = totals.setdefault(s["uid"], {"name": s.get("name", ""), "count": 0, "reward": 0})
             e["count"] += 1; e["reward"] += float(s.get("reward") or 0)
     ranked = sorted(totals.items(), key=lambda kv: -kv[1]["reward"])[:10]
-    lines = ["🏆 <b>Daily Top</b> — top 10 task completers (last 24 hours)"]
+    lines = ["╭─ 🫧🏆✨ <b>DAILY TOP</b>", "│ Top 10 task completers · last 24 hours", "│ " + DIV]
     if not ranked:
-        lines.append("\nNo approved tasks yet today. Complete a task to get on the leaderboard.")
+        lines.append("╰─ 🫧 No approved tasks yet today. Complete a task to get on the leaderboard.")
     for i, (uid, e) in enumerate(ranked, 1):
-        lines.append(f"{i}. {esc(e['name'])} · {e['count']} task(s) · ${money(e['reward'])}")
+        medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(i, "✨")
+        lines.append(f"│ {medal} {i}. <b>{esc(e['name'])}</b> · {e['count']} task(s) · ${money(e['reward'])}")
     animated_send(chat_id, "\n".join(lines), reply_markup=menu_keyboard(cfg, user),
                   mid="🔥 Checking...")
 
 def lang_choice_keyboard():
     return {"inline_keyboard": [[
-        {"text": "🇻🇳 TIẾNG VIỆT", "callback_data": "lang:vi", "style": "success"},
-        {"text": "🇬🇧 ENGLISH", "callback_data": "lang:en", "style": "primary"}]]}
+        {"text": "🇻🇳✨ TIẾNG VIỆT", "callback_data": "lang:vi", "style": "success"},
+        {"text": "🇬🇧✨ ENGLISH", "callback_data": "lang:en", "style": "primary"}]]}
 
 def edit_list_keyboard(kind, lang):
     items = KEYS if kind == "btn" else list(DEFAULT_TEXTS["en"].keys())
@@ -404,8 +436,8 @@ def edit_list_keyboard(kind, lang):
 
 def lang_pick_keyboard(kind):
     return {"inline_keyboard": [[
-        {"text": "🇬🇧 ENGLISH", "callback_data": f"pick:{kind}:en", "style": "primary"},
-        {"text": "🇻🇳 TIẾNG VIỆT", "callback_data": f"pick:{kind}:vi", "style": "success"}]]}
+        {"text": "🇬🇧✨ ENGLISH", "callback_data": f"pick:{kind}:en", "style": "primary"},
+        {"text": "🇻🇳✨ TIẾNG VIỆT", "callback_data": f"pick:{kind}:vi", "style": "success"}]]}
 
 def notify_user(cfg, uid, text):
     try: safe("sendMessage", {"chat_id": int(uid), "parse_mode": "HTML", "text": text})
@@ -508,8 +540,8 @@ def handle_callback(cfg, cb):
         if not task:
             animated_send(chat_id, "🎯 Task not available.", reply_markup=menu_keyboard(cfg, user),
                           mid="🎯 ..."); return
-        rows = [[{"text": "▶️ Start task", "callback_data": f"taskstart:{tid}", "style": "success"},
-                 {"text": "❌ Cancel", "callback_data": "cancelcb", "style": "danger"}]]
+        rows = [[{"text": "▶️✨ Start task", "callback_data": f"taskstart:{tid}", "style": "success"},
+                 {"text": "↩️ Cancel", "callback_data": "cancelcb", "style": "danger"}]]
         animated_send(chat_id,
             f"🎯 <b>{esc(task['title'])}</b>\n💰 Reward: <b>${money(task['reward'])}</b>\n\n"
             f"{esc(task.get('desc',''))}",
@@ -582,6 +614,7 @@ def handle_message(cfg, msg):
         parts = text.split()
         if len(parts) > 1 and parts[1].startswith("ref_"):
             ref_by = parts[1][4:]
+    if text in ADMIN_OLD: text = ADMIN[ADMIN_OLD[text]]
     record_user(cfg, user, chat_id, ref_by=ref_by)
     lang = lang_of(cfg, user); texts = cfg["texts"][lang]; buttons = cfg["buttons"][lang]
     owner = is_owner(user); state = STATE.get(chat_id) or {}
@@ -651,7 +684,7 @@ def handle_message(cfg, msg):
                         f"{('@'+esc(un)) if un else ''}\nUID: <code>{w['uid']}</code>\n"
                         f"💰 ${money(amt)} via {esc(method)}\n📥 <code>{esc(text)}</code>",
                 "reply_markup": {"inline_keyboard": [[
-                    {"text": "✅ APPROVE", "callback_data": f"wdreq:approve:{w['id']}", "style": "success"},
+                    {"text": "✅✨ APPROVE", "callback_data": f"wdreq:approve:{w['id']}", "style": "success"},
                     {"text": "❌ REJECT", "callback_data": f"wdreq:reject:{w['id']}", "style": "danger"}]]}})
         animated_send(chat_id,
             f"✅ Withdraw request #{w['id']} sent!\n💰 ${money(amt)} via {esc(method)}\n"
@@ -715,13 +748,13 @@ def handle_message(cfg, msg):
         return
     if text in ("/admin", "/panel"):
         if owner:
-            animated_send(chat_id, "👑 <b>ADMIN PANEL</b>", reply_markup=admin_keyboard(),
+            animated_send(chat_id, "👑✨ <b>ADMIN PANEL</b>\n" + DIV, reply_markup=admin_keyboard(),
                           mid="👑 Opening...")
         return
 
     # admin buttons
     if owner and text == ADMIN["panel"]:
-        animated_send(chat_id, "👑 <b>ADMIN PANEL</b>", reply_markup=admin_keyboard(),
+        animated_send(chat_id, "👑✨ <b>ADMIN PANEL</b>\n" + DIV, reply_markup=admin_keyboard(),
                       mid="👑 Opening..."); return
     if owner and text == ADMIN["back"]:
         animated_send(chat_id, esc(texts["welcome"]), reply_markup=menu_keyboard(cfg, user),
@@ -819,7 +852,7 @@ def handle_message(cfg, msg):
         animated_send(chat_id, esc(texts["help"]), reply_markup=menu_keyboard(cfg, user),
                       mid="💬 ..."); return
     if key == "more":
-        animated_send(chat_id, "➕ <b>More options</b>", reply_markup=more_keyboard(cfg, user),
+        animated_send(chat_id, "🫧➕✨ <b>MORE OPTIONS</b>\n" + DIV, reply_markup=more_keyboard(cfg, user),
                       mid="➕ Opening..."); return
     if key == "back":
         animated_send(chat_id, esc(texts["welcome"]), reply_markup=menu_keyboard(cfg, user),
